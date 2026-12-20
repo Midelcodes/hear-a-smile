@@ -1,0 +1,263 @@
+// sharer.js — the camera side. Runs SmartSpectra face metrics, turns them
+// into cues, and sends only the cue names the sharer allows (and the
+// listener wants). Every cue is shown in "What your partner hears" with
+// whether it was sent, so nothing leaves the laptop unseen.
+
+'use strict';
+
+const { CueDetector, CUES, GROUPS } = require('./cues');
+const { newRoomCode } = require('./relay');
+
+const NO_FACE = /noface|facenotfound|nosubject|face_not|no_face/i;
+
+function createSharer(app) {
+    const { $, store, source, relay, sounds, clock } = app;
+    const detector = new CueDetector({ clock });
+    const state = { on: false, paused: false, code: '', partner: false, partnerWants: null, seq: 0, tickTimer: null };
+
+    function applySensitivity() { detector.setSensitivity(store.getSettings().sensitivity); }
+    applySensitivity();
+
+    function renderShareGroups() {
+        const box = $('share-groups');
+        box.innerHTML = '';
+        const groups = store.getSettings().shareGroups;
+        for (const [id, g] of Object.entries(GROUPS)) {
+            const label = document.createElement('label');
+            label.className = 'check';
+            const input = document.createElement('input');
+            input.type = 'checkbox'; input.checked = !!groups[id];
+            input.addEventListener('change', () => {
+                const s = store.getSettings();
+                app.saveSetting({ shareGroups: { ...s.shareGroups, [id]: input.checked } });
+                sendState();
+            });
+            label.append(input, document.createTextNode(` ${g.label}${g.on ? '' : ' (off unless you both choose it)'}`));
+            box.appendChild(label);
+        }
+    }
+
+    function begin() {
+        app.setCam(false);
+        $('key-form').hidden = app.simulator || !!store.getApiKey();
+        renderShareGroups();
+        if (store.hasConsent() && (store.getApiKey() || app.simulator)) { start(); return; }
+        $('consent-check').checked = false;
+        $('consent-yes').disabled = true;
+        app.show('consent');
+    }
+
+    async function start() {
+        state.on = true;
+        state.paused = false;
+        state.partner = false;
+        state.partnerWants = null;
+        detector.reset();
+        applySensitivity();
+        state.code = newRoomCode();
+        $('room-code').textContent = `${state.code.slice(0, 3)} ${state.code.slice(3)}`;
+        $('room-code').setAttribute('aria-label', `Room code ${state.code.split('').join(' ')}`);
+        $('partner-status').textContent = 'Read this code to your partner. They choose "I\'m listening" and type it in.';
+        $('partner-hears').textContent = '';
+        $('sent-log').innerHTML = '';
+        $('btn-pause').firstChild.textContent = 'Pause sharing ';
+        $('monitor').checked = store.getSettings().monitor;
+        app.show('share');
+        app.setCam(true, 'Camera starting');
+        relay.connect(store.getSettings().relayUrl, state.code, 'sharer');
+        state.tickTimer = setInterval(() => detector.tick(), 250);
+        try {
+            await source.start({
+                apiKey: store.getApiKey(),
+                telemetry: store.getSettings().telemetry,
+                cameraId: store.getSettings().cameraId,
+            });
+            refreshCameraList();
+        } catch (err) {
+            console.error('[hear-a-smile] camera start failed', err);
+            app.toast(err.friendly || err.message || 'Could not start the camera.', 9000);
+            await end({ quiet: true });
+        }
+    }
+
+    async function end({ quiet = false } = {}) {
+        if (!state.on) return;
+        state.on = false;
+        clearInterval(state.tickTimer);
+        relay.send({ type: 'state', camera: 'off' });
+        try { await source.stop(); } catch { /* already stopped */ }
+        relay.close();
+        detector.reset();
+        app.setCam(false);
+        if (!quiet) app.toast('Camera off. Sharing ended.');
+        app.goWelcome({ speak: false });
+    }
+
+    function sharedGroups() {
+        const g = store.getSettings().shareGroups;
+        return Object.keys(GROUPS).filter((id) => g[id]);
+    }
+
+    function sendState() {
+        relay.send({ type: 'state', camera: 'on', paused: state.paused, shares: sharedGroups() });
+    }
+
+    function togglePause() {
+        if (!state.on) return;
+        state.paused = !state.paused;
+        $('btn-pause').firstChild.textContent = state.paused ? 'Resume sharing ' : 'Pause sharing ';
+        $('btn-pause').classList.toggle('paused', state.paused);
+        sendState();
+        app.toast(state.paused ? 'Sharing paused. Nothing is sent until you resume.' : 'Sharing resumed.');
+    }
+
+    function log(cue, status) {
+        const li = document.createElement('li');
+        const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        li.className = status === 'sent' ? 'sent' : 'held';
+        const reason = {
+            sent: 'sent',
+            paused: 'not sent: paused',
+            mine: 'not sent: you turned this off',
+            theirs: 'not sent: your partner turned this off',
+            alone: 'not sent: no partner yet',
+        }[status];
+        li.innerHTML = '<span class="cue-name"></span><span class="cue-meta"></span>';
+        li.querySelector('.cue-name').textContent = CUES[cue].label;
+        li.querySelector('.cue-meta').textContent = `${time} · ${reason}`;
+        const list = $('sent-log');
+        list.prepend(li);
+        while (list.children.length > 12) list.lastChild.remove();
+    }
+
+    // ---- SDK and relay events ------------------------------------------------------
+
+    source.on('stream', (stream) => {
+        const v = $('preview');
+        v.srcObject = stream || null;
+        if (stream) v.play().catch(() => {});
+    });
+
+    source.on('status', (name) => {
+        if (!state.on) return;
+        if (name === 'Running') app.setCam(true);
+        else if (name === 'Error') { app.setCam(false, 'Camera error'); end({ quiet: true }); }
+    });
+
+    source.on('validation', (v) => {
+        const chip = $('val-chip');
+        chip.textContent = v.ok ? 'Clear view ✓' : (v.hint || v.name);
+        chip.className = `val-chip ${v.ok ? 'ok' : v.tuning ? 'warn' : 'bad'}`;
+        detector.setFaceVisible(!NO_FACE.test(v.name));
+    });
+
+    source.on('face', (face) => { if (state.on) detector.ingest(face, face.arrival); });
+
+    source.on('error', (e) => {
+        console.error('[hear-a-smile] SDK error', e);
+        app.toast(e.friendly, 9000);
+        if (!e.retryable && state.on) end({ quiet: true });
+    });
+
+    detector.on('cue', ({ cue, strength }) => {
+        if (!state.on) return;
+        const group = CUES[cue].group;
+        const mine = store.getSettings().shareGroups;
+        let status;
+        if (state.paused) status = 'paused';
+        else if (!mine[group]) status = 'mine';
+        else if (!state.partner) status = 'alone';
+        else if (state.partnerWants && !state.partnerWants[group]) status = 'theirs';
+        else status = relay.send({ type: 'cue', cue, s: strength, seq: ++state.seq }) ? 'sent' : 'alone';
+        log(cue, status);
+        if ($('monitor').checked && status !== 'paused' && status !== 'mine') sounds.play(cue, strength);
+    });
+
+    detector.on('meters', (m) => {
+        const pct = (x) => `${Math.max(0, Math.min(100, x || 0))}%`;
+        $('m-happy').style.width = pct(m.happy);
+        $('m-surprise').style.width = pct(m.surprise);
+        $('m-worried').style.width = pct(m.worried);
+        $('m-frown').style.width = pct(m.frown);
+        const centre = (el, v, range) => {
+            const x = Math.max(-1, Math.min(1, (v || 0) / range));
+            el.style.left = x < 0 ? `${50 + x * 50}%` : '50%';
+            el.style.width = `${Math.abs(x) * 50}%`;
+        };
+        centre($('m-yaw'), m.yaw, 0.3);
+        centre($('m-pitch'), m.pitch == null ? 0 : m.pitch - 0.45, 0.15);
+    });
+
+    relay.on('status', (s) => {
+        if (app.role !== 'sharer' || !state.on) return;
+        const was = state.partner;
+        state.partner = s === 'paired';
+        if (state.partner && !was) {
+            $('partner-status').textContent = 'Your partner is connected. They hear your cues now.';
+            sounds.play('connected');
+            sendState();
+        } else if (!state.partner && was) {
+            $('partner-status').textContent = 'Your partner disconnected. Waiting for them to rejoin with the same code.';
+            state.partnerWants = null;
+            $('partner-hears').textContent = '';
+        }
+    });
+
+    relay.on('message', (msg) => {
+        if (app.role !== 'sharer' || msg.type !== 'prefs' || !msg.groups) return;
+        state.partnerWants = msg.groups;
+        const names = Object.keys(GROUPS).filter((id) => msg.groups[id]).map((id) => GROUPS[id].label.toLowerCase());
+        $('partner-hears').textContent = names.length ? `Your partner has chosen to hear: ${names.join(', ')}.` : 'Your partner has turned all cues off.';
+    });
+
+    relay.on('error', (e) => { if (app.role === 'sharer') app.toast(e.message, 8000); });
+
+    // ---- DOM ------------------------------------------------------------------------
+
+    $('consent-check').addEventListener('change', (e) => { $('consent-yes').disabled = !e.target.checked; });
+    $('consent-yes').addEventListener('click', () => {
+        if (!store.getApiKey() && !app.simulator) { app.toast('Add your Presage API key first.'); $('key-input').focus(); return; }
+        store.giveConsent();
+        start();
+    });
+    $('consent-no').addEventListener('click', () => app.goWelcome({ speak: false }));
+    const saveKey = () => {
+        const k = $('key-input').value.trim(); if (!k) return;
+        store.setApiKey(k); $('key-input').value = ''; $('key-form').hidden = true; app.toast('Key saved on this computer.');
+    };
+    $('key-save').addEventListener('click', saveKey);
+    $('key-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveKey(); } });
+    $('btn-pause').addEventListener('click', togglePause);
+    $('btn-end-share').addEventListener('click', () => end());
+    $('monitor').addEventListener('change', (e) => app.saveSetting({ monitor: e.target.checked }));
+    $('copy-code').addEventListener('click', async () => {
+        try { await navigator.clipboard.writeText(state.code); app.toast('Code copied.'); } catch { app.toast(`Your code is ${state.code}`); }
+    });
+
+    async function refreshCameraList() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const sel = $('set-camera');
+            const current = store.getSettings().cameraId;
+            sel.innerHTML = '<option value="">Automatic (recommended)</option>';
+            devices.filter((d) => d.kind === 'videoinput').forEach((d, i) => {
+                const o = document.createElement('option');
+                o.value = d.deviceId; o.textContent = d.label || `Camera ${i + 1}`;
+                if (d.deviceId === current) o.selected = true;
+                sel.appendChild(o);
+            });
+        } catch { /* needs permission first */ }
+    }
+
+    function onKey(k) {
+        if (app.screen === 'share' && k === 'p') { togglePause(); return true; }
+        if (app.screen === 'share' && k === 'x') { end(); return true; }
+        if (app.screen === 'consent' && k === 'Escape') { app.goWelcome({ speak: false }); return true; }
+        return false;
+    }
+
+    return { begin, end, onKey, applySensitivity, refreshCameraList, detector, state };
+}
+
+module.exports = { createSharer };

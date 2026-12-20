@@ -1,0 +1,11 @@
+{
+  "name": "hear-a-smile-relay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tiny WebSocket relay that pairs a Hear a Smile sharer with a listener and forwards cue events. Stores nothing.",
+  "main": "relay.js",
+  "license": "MIT",
+  "scripts": { "start": "node relay.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "ws": "^8.18.0" }
+}

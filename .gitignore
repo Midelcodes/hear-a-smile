@@ -1,0 +1,6 @@
+node_modules/
+dist/
+out/
+dev/sim.html
+*.log
+.DS_Store

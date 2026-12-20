@@ -1,0 +1,79 @@
+{
+  "name": "hear-a-smile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hear your video-call partner's smiles, nods and looks as gentle sounds. Built for blind and low-vision people on the Presage SmartSpectra SDK.",
+  "main": "main.js",
+  "author": "Joshua Osayamen",
+  "license": "MIT",
+  "scripts": {
+    "build": "esbuild src/renderer.js --bundle --outfile=dist/renderer.bundle.js --platform=browser --format=iife --log-level=warning",
+    "build:sim": "node dev/build-sim.js",
+    "start": "npm run build && electron .",
+    "listener": "npm run build && cross-env HAS_PROFILE=listener electron .",
+    "relay": "node server/relay.js",
+    "sim": "npm run build:sim && cross-env HAS_SIM=1 electron .",
+    "dist:win": "npm run build && electron-builder --win --x64",
+    "dist:mac": "npm run build && electron-builder --mac --arm64",
+    "dist:linux": "npm run build && electron-builder --linux --x64"
+  },
+  "dependencies": {
+    "@smartspectra/node-sdk": "^3.5.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "cross-env": "^7.0.3",
+    "electron": "43.8.1",
+    "electron-builder": "^26.6.0",
+    "esbuild": "^0.25.0"
+  },
+  "build": {
+    "appId": "online.joshuaosayamen.hearasmile",
+    "productName": "Hear a Smile",
+    "files": [
+      "main.js",
+      "index.html",
+      "styles.css",
+      "dist/renderer.bundle.js",
+      "node_modules/**",
+      "!node_modules/@smartspectra/node-sdk-*/**",
+      "!node_modules/@smartspectra/node-sdk/scripts/**",
+      "!node_modules/@smartspectra/node-sdk/test/**",
+      "!node_modules/@smartspectra/node-sdk/samples/**",
+      "!node_modules/@smartspectra/node-sdk/prebuilds/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "extraResources": [
+        {
+          "from": "node_modules/@smartspectra/node-sdk-win32-${arch}/",
+          "to": "smartspectra"
+        }
+      ]
+    },
+    "mac": {
+      "hardenedRuntime": true,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Hear a Smile uses the camera on the sharing side to recognise expressions. Video is analysed on this computer and never recorded or sent."
+      },
+      "extraResources": [
+        {
+          "from": "node_modules/@smartspectra/node-sdk-darwin-${arch}/",
+          "to": "smartspectra"
+        }
+      ]
+    },
+    "linux": {
+      "target": "AppImage",
+      "extraResources": [
+        {
+          "from": "node_modules/@smartspectra/node-sdk-linux-${arch}/",
+          "to": "smartspectra"
+        }
+      ]
+    },
+    "asar": true
+  }
+}

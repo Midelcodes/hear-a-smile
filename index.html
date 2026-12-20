@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; media-src blob: mediastream:; img-src 'self' data:; connect-src 'self' ws: wss:;">
+    <title>Hear a Smile</title>
+    <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+    <header class="topbar">
+        <div class="brand"><span class="logo" aria-hidden="true">◡</span>Hear a Smile <span id="sim-badge" class="sim-badge" hidden>Simulator · no camera</span></div>
+        <div class="top-right">
+            <span id="link-chip" class="chip" role="status"><span class="dot"></span><span id="link-text">Not connected</span></span>
+            <span id="cam-chip" class="chip off" hidden><span class="dot"></span><span id="cam-text">Camera off</span></span>
+            <button id="btn-settings" class="ghost">Settings</button>
+        </div>
+    </header>
+
+    <main>
+        <!-- Welcome: pick a role -->
+        <section id="screen-welcome" class="screen">
+            <div class="hero">
+                <p class="eyebrow">For blind and low-vision people on video calls</p>
+                <h1>Hear the smile on the other end of the call.</h1>
+                <p class="lede">Half of a conversation happens on faces: a smile at your joke, a nod while you talk, a surprised look. Hear a Smile turns your partner's expressions into soft sounds, using the Presage SmartSpectra SDK on their laptop. Only short cue names travel between you, never video. Use it alongside your usual call app.</p>
+                <div class="roles">
+                    <button id="role-listen" class="role">
+                        <span class="role-key">L</span>
+                        <span class="role-title">I'm listening</span>
+                        <span class="role-sub">Hear my partner's smiles, nods and looks. No camera needed.</span>
+                    </button>
+                    <button id="role-share" class="role">
+                        <span class="role-key">S</span>
+                        <span class="role-title">I'm sharing</span>
+                        <span class="role-sub">Let my partner hear my expressions. Uses my camera.</span>
+                    </button>
+                </div>
+                <p class="hint-text">Keyboard everywhere: <kbd>H</kbd> help · <kbd>R</kbd> repeat · <kbd>M</kbd> mute · <kbd>V</kbd> voice output. Headphones recommended.</p>
+            </div>
+        </section>
+
+        <!-- Sharer: API key + consent -->
+        <section id="screen-consent" class="screen" hidden>
+            <div class="card wide" role="dialog" aria-labelledby="consent-title">
+                <h2 id="consent-title">Before your camera turns on</h2>
+                <div id="key-form" class="key-form" hidden>
+                    <label for="key-input">Presage API key (needed only by the person sharing)</label>
+                    <div class="row">
+                        <input id="key-input" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key">
+                        <button id="key-save" class="primary">Save key</button>
+                    </div>
+                    <p class="hint-text">Free keys: physiology.presagetech.com. Face cues need a Premium-enabled key. Stored only on this computer.</p>
+                </div>
+                <ul class="facts">
+                    <li><strong>Your camera is on only while you share.</strong> You always see your preview and a red <em>Camera on</em> marker. <em>End</em> turns it off.</li>
+                    <li><strong>Video never leaves this laptop.</strong> Presage's SmartSpectra SDK analyses it here. Hear a Smile records, saves and uploads no video, images or audio.</li>
+                    <li><strong>Only cue names are sent</strong>, like "smile", "nod" or "looked away", to the one person who joins with your code, through a relay that stores nothing. You see every cue as it's sent.</li>
+                    <li><strong>You choose what's shared.</strong> You can pause sharing at any time (<kbd>P</kbd>).</li>
+                    <li><strong>Cues describe faces, not feelings.</strong> Expression detection is a best guess, and a cue can be wrong. Worried looks and frowns are off unless you both turn them on.</li>
+                    <li><strong>SDK diagnostics (telemetry) are off</strong> unless you turn them on in Settings. Per Presage, they never include video or measured values.</li>
+                    <li><strong>Only you in frame,</strong> and only with your partner's agreement. Not for monitoring anyone.</li>
+                </ul>
+                <fieldset class="share-groups">
+                    <legend>What may your partner hear?</legend>
+                    <div id="share-groups"></div>
+                </fieldset>
+                <label class="check"><input id="consent-check" type="checkbox"> I understand, and I agree to turn on my camera and share these cues.</label>
+                <div class="actions">
+                    <button id="consent-yes" class="primary" disabled>Turn on camera and get a code</button>
+                    <button id="consent-no" class="ghost">Back</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sharer: live -->
+        <section id="screen-share" class="screen" hidden>
+            <div class="share-grid">
+                <div class="card">
+                    <div class="preview-wrap">
+                        <video id="preview" autoplay playsinline muted></video>
+                        <div id="val-chip" class="val-chip warn">Starting camera…</div>
+                    </div>
+                    <div class="meters" aria-label="Live expression readings">
+                        <div class="meter"><span>Smile</span><div class="bar"><i id="m-happy"></i></div></div>
+                        <div class="meter"><span>Surprise</span><div class="bar"><i id="m-surprise"></i></div></div>
+                        <div class="meter"><span>Worried</span><div class="bar"><i id="m-worried"></i></div></div>
+                        <div class="meter"><span>Frown</span><div class="bar"><i id="m-frown"></i></div></div>
+                        <div class="meter"><span>Head turn</span><div class="bar center"><i id="m-yaw"></i></div></div>
+                        <div class="meter"><span>Head tilt</span><div class="bar center"><i id="m-pitch"></i></div></div>
+                    </div>
+                    <p class="hint-text">Try it: smile, nod, shake your head, look away. Each cue appears on the right when it fires.</p>
+                </div>
+                <div class="card">
+                    <p class="eyebrow">Your code</p>
+                    <div class="code-row">
+                        <div id="room-code" class="room-code" aria-label="Room code">— — —</div>
+                        <button id="copy-code" class="ghost small">Copy</button>
+                    </div>
+                    <p id="partner-status" class="partner-status">Read this code to your partner. They choose "I'm listening" and type it in.</p>
+                    <p id="partner-hears" class="hint-text"></p>
+                    <h3>What your partner hears</h3>
+                    <ol id="sent-log" class="log" aria-live="polite"></ol>
+                    <div class="actions">
+                        <button id="btn-pause" class="primary">Pause sharing <kbd>P</kbd></button>
+                        <label class="check small"><input id="monitor" type="checkbox"> Play the sounds here too</label>
+                        <button id="btn-end-share" class="ghost danger">End <kbd>X</kbd></button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Listener: join -->
+        <section id="screen-join" class="screen" hidden>
+            <div class="card">
+                <h2>Join your partner</h2>
+                <p>Ask your partner to open Hear a Smile and choose <em>I'm sharing</em>. They'll read you a six-character code.</p>
+                <label for="code-input" class="big-label">Code</label>
+                <div class="row">
+                    <input id="code-input" class="code-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="9" aria-describedby="code-help">
+                    <button id="code-join" class="primary">Connect</button>
+                </div>
+                <p id="code-help" class="hint-text">Letters and numbers. Spaces don't matter. Press Enter to connect.</p>
+                <div class="actions">
+                    <button id="btn-tour" class="ghost">Learn the sounds <kbd>T</kbd></button>
+                    <button id="join-back" class="ghost">Back</button>
+                </div>
+                <div id="sound-list" class="sound-list" aria-label="Sound previews"></div>
+            </div>
+        </section>
+
+        <!-- Listener: live -->
+        <section id="screen-listen" class="screen" hidden>
+            <div class="card listen">
+                <p id="listen-status" class="listen-status">Connecting…</p>
+                <div id="last-cue" class="last-cue" aria-hidden="true"></div>
+                <h3>Recent</h3>
+                <ol id="recent-log" class="log"></ol>
+                <fieldset class="share-groups">
+                    <legend>What I want to hear</legend>
+                    <div id="hear-groups"></div>
+                </fieldset>
+                <div class="actions">
+                    <button id="btn-style" class="ghost">Cue style: <span id="style-name">Sounds</span> <kbd>W</kbd></button>
+                    <button id="btn-tour2" class="ghost">Learn the sounds <kbd>T</kbd></button>
+                    <button id="btn-leave" class="ghost danger">Leave <kbd>X</kbd></button>
+                </div>
+                <p class="hint-text"><kbd>K</kbd> recent cues · <kbd>+</kbd>/<kbd>−</kbd> volume · <kbd>M</kbd> mute · <kbd>1</kbd>–<kbd>9</kbd> preview a sound</p>
+            </div>
+        </section>
+    </main>
+
+    <!-- Settings -->
+    <dialog id="settings" class="settings" aria-labelledby="settings-title">
+        <form method="dialog">
+            <h2 id="settings-title">Settings</h2>
+            <fieldset>
+                <legend>Connection</legend>
+                <label>Relay address
+                    <input id="set-relay" type="text" spellcheck="false" placeholder="ws://localhost:8787">
+                </label>
+                <p class="hint-text">Both of you must use the same relay. See the README to run one in a minute on Railway, or run <code>npm run relay</code> for testing.</p>
+            </fieldset>
+            <fieldset>
+                <legend>Sound and voice</legend>
+                <label>Spoken guidance
+                    <select id="set-voice">
+                        <option value="app">App voice (recommended)</option>
+                        <option value="screenreader">My screen reader (NVDA, JAWS, Narrator)</option>
+                        <option value="off">Off (captions only)</option>
+                    </select>
+                </label>
+                <label>Cue style
+                    <select id="set-style">
+                        <option value="sounds">Sounds</option>
+                        <option value="both">Sounds and words</option>
+                        <option value="words">Words only</option>
+                    </select>
+                </label>
+                <label>Volume <input id="set-volume" type="range" min="0" max="100" step="5"></label>
+            </fieldset>
+            <fieldset>
+                <legend>Sharing (camera side)</legend>
+                <label>Presage API key
+                    <div class="row">
+                        <input id="set-key" type="password" autocomplete="off" spellcheck="false" placeholder="No key saved">
+                        <button id="set-key-save" type="button" class="ghost">Save</button>
+                        <button id="set-key-clear" type="button" class="ghost">Remove</button>
+                    </div>
+                </label>
+                <label>Camera
+                    <select id="set-camera"><option value="">Automatic (recommended)</option></select>
+                </label>
+                <label>Cue sensitivity
+                    <select id="set-sensitivity">
+                        <option value="low">Low: only clear expressions</option>
+                        <option value="normal">Normal</option>
+                        <option value="high">High: subtle expressions too</option>
+                    </select>
+                </label>
+                <label class="check"><input id="set-telemetry" type="checkbox"> Share SmartSpectra SDK diagnostics with Presage</label>
+                <p class="hint-text">Diagnostics are session summaries and readiness reports. Per Presage they contain no video or measured values, but they are linked to your key's account. Off by default.</p>
+            </fieldset>
+            <fieldset class="danger-zone">
+                <legend>Your data</legend>
+                <p class="hint-text">Hear a Smile never stores video, images, audio or cues. This deletes your consent, API key and settings from this computer, and ends any session.</p>
+                <button id="set-wipe" type="button" class="danger">Withdraw consent and delete local data</button>
+            </fieldset>
+            <div class="actions"><button value="close" class="primary">Done</button></div>
+        </form>
+    </dialog>
+
+    <div id="caption" class="caption" aria-hidden="true"></div>
+    <div id="announcer" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
+    <div id="toast" class="toast" role="status" hidden></div>
+
+    <script src="./dist/renderer.bundle.js"></script>
+</body>
+</html>

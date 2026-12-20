@@ -1,0 +1,162 @@
+// sources/presage-face.js
+// Live face source: the Presage SmartSpectra SDK (face metrics bundle:
+// landmarks, blinking, talking, expressions) running behind Electron's
+// renderer bridge. Emits app-shaped events so the cue detector never touches
+// SDK types directly. Only the sharer runs this; listeners need no camera.
+//
+// Events: 'status' (name), 'validation' ({ code, name, ok, tuning, hint }),
+//         'face' ({ expressions: [{ ts, scores }], landmarks: [{ ts, pts, reset }],
+//                   talking: [{ ts, detected }], arrival }),
+//         'stream' (MediaStream | null), 'error' ({ code, name, message, retryable, friendly })
+
+'use strict';
+
+const {
+    SmartSpectraSDK,
+    ProcessingStatus,
+    ValidationCode,
+    SmartSpectraErrorCode,
+    faceMetrics,
+} = require('@smartspectra/node-sdk/renderer');
+const { decodeMetrics } = require('@smartspectra/node-sdk/messages');
+const { Emitter } = require('../emitter');
+
+const invert = (obj) => Object.fromEntries(Object.entries(obj).map(([k, v]) => [v, k.replace(/^k/, '')]));
+const STATUS_NAMES = invert(ProcessingStatus);
+const VALIDATION_NAMES = invert(ValidationCode);
+const ERROR_NAMES = invert(SmartSpectraErrorCode);
+
+const FRIENDLY_ERRORS = {
+    AuthenticationFailed: 'Presage rejected the API key. Check it in Settings.',
+    CreditExhausted: 'Your Presage account is out of credits for now.',
+    MetricNotAuthorized: 'Your Presage key is not enabled for face metrics. Face metrics need a Premium key.',
+    ConfigurationFailed: 'The SDK could not start face metrics with this key. Face metrics need a Premium key.',
+    NetworkError: 'Could not reach Presage to check your API key. Check your internet connection.',
+    InputUnavailable: 'The selected camera is not available. Pick another camera in Settings.',
+    SustainedLowFrameRate: 'The camera frame rate dropped too low. Add light or close other heavy apps.',
+};
+
+function tsToNumber(ts) {
+    if (ts == null) return 0;
+    if (typeof ts === 'number') return ts;
+    if (typeof ts === 'bigint') return Number(ts);
+    if (typeof ts.toNumber === 'function') return ts.toNumber();
+    return Number(ts);
+}
+
+// SDK expression type (number or name) -> our score keys.
+const EXPR_KEYS = { 1: 'angry', 2: 'contempt', 3: 'disgust', 4: 'fear', 5: 'happy', 6: 'neutral', 7: 'sad', 8: 'surprise' };
+function exprKey(type) {
+    if (typeof type === 'number') return EXPR_KEYS[type];
+    const s = String(type || '').toLowerCase();
+    return Object.values(EXPR_KEYS).includes(s) ? s : null;
+}
+
+class PresageFaceSource extends Emitter {
+    constructor() {
+        super();
+        this.sdk = null;
+        this.ownStream = null;
+        this.lastValidation = null;
+        this.label = 'Presage SmartSpectra';
+    }
+
+    async start({ apiKey, telemetry = false, cameraId = '' }) {
+        const requestedMetrics = [...faceMetrics];
+
+        const sdk = new SmartSpectraSDK({
+            apiKey,
+            requestedMetrics,
+            enableTelemetry: !!telemetry,
+            enableAccumulatedOutput: false,
+        });
+        this.sdk = sdk;
+
+        sdk.on('processingStatus', (status) => this.emit('status', STATUS_NAMES[status] || String(status)));
+
+        sdk.on('validationStatus', (code, _ts, hint) => {
+            const v = {
+                code,
+                name: VALIDATION_NAMES[code] || String(code),
+                ok: code === ValidationCode.kOk,
+                tuning: code === ValidationCode.kCameraTuning,
+                hint: hint || '',
+            };
+            // Debounce: only forward real changes.
+            if (this.lastValidation && this.lastValidation.code === v.code && this.lastValidation.hint === v.hint) return;
+            this.lastValidation = v;
+            this.emit('validation', v);
+        });
+
+        sdk.on('metrics', (buf) => {
+            const arrival = performance.timeOrigin + performance.now();
+            let m;
+            try { m = decodeMetrics(buf); } catch (e) { console.error('[hear-a-smile] decode failed', e); return; }
+            if (!m || m instanceof Uint8Array || !m.face) return;
+            const f = m.face;
+            const expressions = (f.expression || []).map((e) => {
+                const scores = {};
+                for (const sc of e.scores || []) { const k = exprKey(sc.type); if (k) scores[k] = sc.confidence; }
+                return { ts: tsToNumber(e.timestamp) / 1000, scores };
+            });
+            const landmarks = (f.landmarks || []).map((l) => ({
+                ts: tsToNumber(l.timestamp) / 1000,
+                pts: (l.value || []).map((p) => ({ x: p.x, y: p.y })),
+                reset: !!l.reset,
+                stable: !!l.stable,
+            }));
+            const talking = (f.talking || []).map((t) => ({ ts: tsToNumber(t.timestamp) / 1000, detected: !!t.detected }));
+            this.emit('face', { expressions, landmarks, talking, arrival });
+        });
+
+        sdk.on('error', (code, message, retryable) => this.emit('error', this.describeError(code, message, retryable)));
+
+        sdk.on('streamAvailable', (stream) => this.emit('stream', stream));
+
+        if (cameraId) {
+            try {
+                this.ownStream = await navigator.mediaDevices.getUserMedia({
+                    video: { deviceId: { exact: cameraId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+                    audio: false,
+                });
+            } catch (err) {
+                await this.stop();
+                throw Object.assign(new Error('The selected camera is not available. Choose "Automatic" or another camera in Settings.'),
+                    { friendly: 'The selected camera is not available. Choose "Automatic" or another camera in Settings.' });
+            }
+            sdk.useMediaStream(this.ownStream);
+            this.emit('stream', this.ownStream);
+        }
+
+        try {
+            await sdk.start();
+        } catch (err) {
+            const e = this.describeError(err.code, err.message, false);
+            await this.stop();
+            throw Object.assign(new Error(e.friendly), e);
+        }
+    }
+
+    describeError(code, message, retryable) {
+        const name = ERROR_NAMES[code] || String(code);
+        return { code, name, message, retryable, friendly: FRIENDLY_ERRORS[name] || message || 'Something went wrong in the SDK.' };
+    }
+
+    async stop() {
+        const sdk = this.sdk;
+        this.sdk = null;
+        if (sdk) {
+            try { await sdk.stop(); } catch (e) { /* may already be stopped */ }
+            try { sdk.destroy(); } catch (e) { /* already destroyed */ }
+        }
+        if (this.ownStream) {
+            this.ownStream.getTracks().forEach((t) => t.stop());
+            this.ownStream = null;
+        }
+        this.lastValidation = null;
+        this.emit('stream', null);
+        this.emit('status', 'Idle');
+    }
+}
+
+module.exports = { PresageFaceSource };

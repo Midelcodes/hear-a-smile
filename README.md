@@ -64,7 +64,27 @@ Listeners can switch between **sounds**, **words** (spoken quietly), or **both**
 
 All SDK calls are in [`src/sources/presage-face.js`](src/sources/presage-face.js); the cue logic is in [`src/cues.js`](src/cues.js). Face metrics need a Premium-enabled Presage key, and only the sharer needs one.
 
-## Run it
+## Install on Windows (no coding needed)
+
+1. Download **`Hear-a-Smile-Setup-1.0.0.exe`** from the [Releases page](https://github.com/Midelcodes/hear-a-smile/releases/latest) and open it. It installs for your Windows account only (no admin password), adds desktop and Start-menu shortcuts, and opens the app.
+2. Because the app isn't code-signed yet, Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+3. Can't install apps on this PC? Use **`Hear-a-Smile-Portable-1.0.0.exe`** instead. It runs without installing, but it starts more slowly because it unpacks itself each time.
+
+**Listening** works on any 64-bit Windows 10 or 11 PC. It needs no key, no camera and nothing else.
+
+**Sharing** (the camera side) also needs:
+- a webcam, with **Windows Settings → Privacy & security → Camera → Let desktop apps access your camera** turned on;
+- a **Premium-enabled Presage API key** (face cues aren't on free keys);
+- Microsoft's free **Visual C++ Redistributable (x64)**. Most PCs already have it. If yours doesn't, the app says so and links to [Microsoft's download](https://aka.ms/vs/17/release/vc_redist.x64.exe) instead of crashing;
+- an up-to-date graphics driver (the SDK uses Vulkan).
+
+**Try both roles on one PC:** open the app and choose *I'm sharing*, then press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> to open a test listener window and type the code there. A relay is built into the app for this, so nothing else needs to run.
+
+**Use it between two PCs:** both people set **Settings → Relay address** to the same internet relay (option C below).
+
+**Uninstall:** Windows Settings → Apps → Installed apps → Hear a Smile → Uninstall. This also deletes the saved key and settings.
+
+## Run it from source
 
 Requirements: Windows 10/11 x64, macOS on Apple Silicon, or Linux x64/arm64 (glibc 2.35+); Node.js 20+ (24 LTS recommended); headphones for the listener.
 
@@ -76,14 +96,13 @@ npm install
 
 You also need a **relay**, a tiny server that passes cue names between the two laptops. Pick one:
 
-**A. Try everything on one computer.** Run each in its own terminal:
+**A. Try everything on one computer.** The app has a relay built in (on `ws://localhost:8787`), so:
 ```powershell
-npm run relay        # relay on ws://localhost:8787
-npm start            # window 1: choose "I'm sharing"
-npm run listener     # window 2 (separate settings): choose "I'm listening", type the code
+npm start            # choose "I'm sharing", then press Ctrl+Shift+L for a test listener window
 ```
+(`npm run listener` opens a second copy with separate settings instead, if you prefer two apps.)
 
-**B. Two laptops on the same Wi-Fi.** On one laptop run `npm run relay` and allow it through the Windows firewall for private networks. On both laptops, open **Settings → Relay address** and enter `ws://<that laptop's IP>:8787` (find the IP with `ipconfig`).
+**B. Two laptops on the same Wi-Fi.** On one laptop run `npm run relay` before opening the app (the built-in relay only accepts connections from its own computer) and allow it through the Windows firewall for private networks. On both laptops, open **Settings → Relay address** and enter `ws://<that laptop's IP>:8787` (find the IP with `ipconfig`).
 
 **C. Two laptops anywhere (deploy the relay to Railway, about 2 minutes).**
 1. Push this repo to GitHub.
@@ -97,7 +116,7 @@ Then:
 
 > **VS Code terminal?** Run `Remove-Item Env:ELECTRON_RUN_AS_NODE` first, or use a normal PowerShell window.
 
-**Giving it to a listener who doesn't code:** `npm run dist:win` builds a Windows installer in `dist/`. The listener needs no Presage key.
+**Building the Windows installer:** `npm run dist:win` writes `Hear-a-Smile-Setup-<version>.exe` and `Hear-a-Smile-Portable-<version>.exe` to `release/`. It works on Windows, and on Linux or macOS without Wine: [`build/after-pack.js`](build/after-pack.js) sets the icon and version details with resedit, and [`build/wine-shim/wine`](build/wine-shim/wine) extracts the NSIS uninstaller with electron-builder's own reader.
 
 ### Keys
 
@@ -130,8 +149,9 @@ Then:
 
 ## For judges and testers
 
-- **Live, with a camera:** the sharer needs a **Premium-enabled Presage API key**, because face metrics aren't on free keys. The listener needs no key. Follow "Run it", option A, to try both roles on one computer.
-- **Without a key or camera:** run `npm run relay`, then `npm run sim` (sharer with a simulated face that smiles, nods, shakes its head, looks away and laughs on a loop), then `npm run listener`, and type the code shown in the simulator window. That exercises the full sharer → relay → listener path.
+- **Quickest:** install the Windows app (above), choose *I'm sharing*, then press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> and type the code in the test listener window.
+- **Live, with a camera:** the sharer needs a **Premium-enabled Presage API key**, because face metrics aren't on free keys. The listener needs no key.
+- **Without a key or camera:** from source, run `npm run demo`. It opens the sharer with a simulated face (it smiles, nods, shakes its head, looks away and laughs on a loop) plus a test listener window; choose *I'm sharing* and type the code in the listener. That exercises the full sharer → relay → listener path.
 - No logins or accounts are needed beyond the Presage key.
 
 ## Terms of Use
@@ -141,8 +161,8 @@ Using Hear a Smile means agreeing to its [Terms of Use](TERMS.md): adults only, 
 ## Developing without a camera
 
 ```powershell
-npm run relay
 npm run sim      # simulator window: a scripted face smiles, nods, shakes, looks away, laughs
+npm run demo     # the same, plus a test listener window
 ```
 
 In the simulator's sharer screen, keys trigger expressions: <kbd>Q</kbd> smile, <kbd>W</kbd> laugh, <kbd>E</kbd> surprise, <kbd>A</kbd> nod, <kbd>S</kbd> head shake, <kbd>D</kbd> look away, <kbd>F</kbd> worried, <kbd>G</kbd> frown. Add `?script=0` to `dev/sim.html` to turn off the scripted loop.
@@ -150,7 +170,7 @@ In the simulator's sharer screen, keys trigger expressions: <kbd>Q</kbd> smile, 
 ## Project layout
 
 ```
-main.js                      Electron main: SmartSpectra IPC, camera scope, autoplay for speech, second-profile support
+main.js                      Electron main: safe SDK load, built-in relay, test listener window, camera scope
 index.html, styles.css       UI for both roles
 src/app.js                   Shell: screens, settings, voice, keyboard
 src/sharer.js                Camera side: SDK → cue detector → consent-aware sending, "what your partner hears"
@@ -160,7 +180,8 @@ src/sounds.js                Listener sound palette (Web Audio, all synthesised)
 src/relay.js                 Relay client, room codes
 src/voice.js                 App voice / screen reader / captions
 src/sources/presage-face.js  All SmartSpectra SDK calls
-server/relay.js              The relay (deploy the server/ folder)
+server/relay.js              The relay (built into the app, or deploy the server/ folder)
+build/                       Windows icon, installer hooks (after-pack.js, dist-win.js, wine-shim/)
 dev/                         Simulator (development only)
 ```
 

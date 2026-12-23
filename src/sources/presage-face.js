@@ -32,7 +32,7 @@ const FRIENDLY_ERRORS = {
     MetricNotAuthorized: 'Your Presage key is not enabled for face metrics. Face metrics need a Premium key.',
     ConfigurationFailed: 'The SDK could not start face metrics with this key. Face metrics need a Premium key.',
     NetworkError: 'Could not reach Presage to check your API key. Check your internet connection.',
-    InputUnavailable: 'The selected camera is not available. Pick another camera in Settings.',
+    InputUnavailable: 'The camera is not available. Close other apps using it, check Windows Settings > Privacy & security > Camera (turn on "Let desktop apps access your camera"), or pick another camera in Settings.',
     SustainedLowFrameRate: 'The camera frame rate dropped too low. Add light or close other heavy apps.',
 };
 
@@ -121,8 +121,8 @@ class PresageFaceSource extends Emitter {
                 });
             } catch (err) {
                 await this.stop();
-                throw Object.assign(new Error('The selected camera is not available. Choose "Automatic" or another camera in Settings.'),
-                    { friendly: 'The selected camera is not available. Choose "Automatic" or another camera in Settings.' });
+                const msg = 'The selected camera is not available. Choose "Automatic" or another camera in Settings, and check Windows Settings > Privacy & security > Camera.';
+                throw Object.assign(new Error(msg), { friendly: msg });
             }
             sdk.useMediaStream(this.ownStream);
             this.emit('stream', this.ownStream);

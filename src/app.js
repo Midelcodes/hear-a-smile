@@ -17,8 +17,11 @@ const SCREENS = ['welcome', 'consent', 'share', 'join', 'listen'];
 function defaultClock() { return performance.timeOrigin + performance.now(); }
 
 function createApp({ source, simulator = false, clock = defaultClock }) {
+    const params = new URLSearchParams(location.search);
     const app = {
         $, store, clock, simulator, source,
+        sdkStatus: params.get('sdk') || 'ok',          // ok | sim | missing-runtime | load-failed (set by main.js)
+        sdkError: params.get('sdkError') || '',
         settings: store.getSettings(),
         role: null,
         screen: 'welcome',
@@ -71,6 +74,14 @@ function createApp({ source, simulator = false, clock = defaultClock }) {
         $('link-text').textContent = text;
     };
     app.relay.on('status', (s) => app.setLink(s));
+
+    // Built-in (localhost) relay only reaches windows on this same computer.
+    app.relayIsLocal = () => /^wss?:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(store.getSettings().relayUrl || '');
+    app.showRelayHint = (id) => {
+        const el = $(id);
+        el.hidden = !app.relayIsLocal();
+        el.textContent = 'Using the relay built into this computer, so both windows must be on this computer (Ctrl+Shift+L opens a test listener window). To connect with someone on another computer, both of you set the same internet relay address in Settings.';
+    };
 
     app.setCam = (on, text) => {
         $('cam-chip').hidden = app.role !== 'sharer';
@@ -185,10 +196,11 @@ function createApp({ source, simulator = false, clock = defaultClock }) {
     // Electron allows sound and speech before the first click (see main.js),
     // so a blind user hears where they are as soon as the app opens.
     app.sounds.start();
-    app.goWelcome();
-
     app.sharer = sharer;
     app.listener = listener;
+    // The test listener window (Ctrl+Shift+L) opens straight on the code screen.
+    if (params.get('role') === 'listener') { document.title = 'Hear a Smile (test listener)'; chooseRole('listener'); }
+    else app.goWelcome();
     return app;
 }
 

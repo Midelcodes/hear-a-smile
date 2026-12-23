@@ -45,6 +45,12 @@
         <section id="screen-consent" class="screen" hidden>
             <div class="card wide" role="dialog" aria-labelledby="consent-title">
                 <h2 id="consent-title">Before your camera turns on</h2>
+                <div id="runtime-box" class="runtime-box" role="alert" hidden>
+                    <h3 id="runtime-title">One free Microsoft component is needed to share</h3>
+                    <p id="runtime-body">SmartSpectra needs the <strong>Microsoft Visual C++ Redistributable (x64)</strong>, which this computer doesn't have yet. It's free, from Microsoft, and takes a minute. Install it, then close and reopen Hear a Smile. Listening works without it.</p>
+                    <div class="actions"><button id="get-runtime" class="primary">Get it from Microsoft</button></div>
+                    <p id="runtime-detail" class="hint-text"></p>
+                </div>
                 <div id="key-form" class="key-form" hidden>
                     <label for="key-input">Presage API key (needed only by the person sharing)</label>
                     <div class="row">
@@ -113,6 +119,7 @@
                     </div>
                     <p id="partner-status" class="partner-status">Read this code to your partner. They choose "I'm listening" and type it in.</p>
                     <p id="partner-hears" class="hint-text"></p>
+                    <p id="relay-hint-share" class="relay-hint" hidden></p>
                     <h3>What your partner hears</h3>
                     <ol id="sent-log" class="log" aria-live="polite"></ol>
                     <div class="actions">
@@ -134,6 +141,7 @@
                     <input id="code-input" class="code-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="9" aria-describedby="code-help">
                     <button id="code-join" class="primary">Connect</button>
                 </div>
+                <p id="relay-hint-join" class="relay-hint" hidden></p>
                 <p id="code-help" class="hint-text">Letters and numbers. Spaces don't matter. Press Enter to connect. By connecting, you confirm you're 18 or older, this is a personal call (not work, an interview or a class), and you agree to the Terms of Use.</p>
                 <div class="actions">
                     <button id="btn-tour" class="ghost">Learn the sounds <kbd>T</kbd></button>

@@ -13,7 +13,8 @@
     "listener": "npm run build && cross-env HAS_PROFILE=listener electron .",
     "relay": "node server/relay.js",
     "sim": "npm run build:sim && cross-env HAS_SIM=1 electron .",
-    "dist:win": "npm run build && electron-builder --win --x64",
+    "demo": "npm run build:sim && cross-env HAS_SIM=1 HAS_TEST_LISTENER=1 electron .",
+    "dist:win": "npm run build && node build/dist-win.js",
     "dist:mac": "npm run build && electron-builder --mac --arm64",
     "dist:linux": "npm run build && electron-builder --linux --x64"
   },
@@ -25,7 +26,8 @@
     "cross-env": "^7.0.3",
     "electron": "43.8.1",
     "electron-builder": "^26.6.0",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "resedit": "^2.0.3"
   },
   "build": {
     "appId": "online.joshuaosayamen.hearasmile",
@@ -34,16 +36,35 @@
       "main.js",
       "index.html",
       "styles.css",
+      "TERMS.md",
+      "assets/icon.png",
       "dist/renderer.bundle.js",
+      "server/relay.js",
       "node_modules/**",
       "!node_modules/@smartspectra/node-sdk-*/**",
       "!node_modules/@smartspectra/node-sdk/scripts/**",
       "!node_modules/@smartspectra/node-sdk/test/**",
       "!node_modules/@smartspectra/node-sdk/samples/**",
-      "!node_modules/@smartspectra/node-sdk/prebuilds/**"
+      "!node_modules/@smartspectra/node-sdk/prebuilds/**",
+      "!node_modules/koffi/{src,vendor,doc}/**"
     ],
     "win": {
-      "target": "nsis",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "signAndEditExecutable": false,
       "extraResources": [
         {
           "from": "node_modules/@smartspectra/node-sdk-win32-${arch}/",
@@ -74,6 +95,29 @@
         }
       ]
     },
-    "asar": true
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "publish": null,
+    "afterPack": "build/after-pack.js",
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "Hear a Smile",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": true,
+      "differentialPackage": false,
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "uninstallDisplayName": "Hear a Smile",
+      "artifactName": "Hear-a-Smile-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Hear-a-Smile-Portable-${version}.${ext}"
+    }
   }
 }

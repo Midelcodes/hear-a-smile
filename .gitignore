@@ -4,3 +4,4 @@ out/
 dev/sim.html
 *.log
 .DS_Store
+release/

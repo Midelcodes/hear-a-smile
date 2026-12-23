@@ -18,6 +18,7 @@ function createListener(app) {
         state.on = false;
         renderSoundList();
         app.show('join');
+        app.showRelayHint('relay-hint-join');
         $('code-input').value = '';
         setTimeout(() => $('code-input').focus(), 50);
         app.announce('Type the six character code your partner reads to you, then press Enter. By connecting, you confirm you are 18 or older and this is a personal call, not work, an interview or a class. To learn the sounds first, press Tab to reach Learn the sounds.', { interrupt: true });

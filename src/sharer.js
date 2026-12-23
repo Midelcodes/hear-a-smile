@@ -41,6 +41,24 @@ function createSharer(app) {
         app.setCam(false);
         $('key-form').hidden = app.simulator || !!store.getApiKey();
         renderShareGroups();
+        // The SDK couldn't load on this PC (usually Microsoft's runtime is missing).
+        const blocked = !app.simulator && (app.sdkStatus === 'missing-runtime' || app.sdkStatus === 'load-failed');
+        $('runtime-box').hidden = !blocked;
+        $('runtime-detail').textContent = blocked
+            ? (app.sdkStatus === 'missing-runtime' ? `Missing: ${app.sdkError}.` : `Details: ${app.sdkError}`)
+            : '';
+        if (blocked && app.sdkStatus === 'load-failed') {
+            $('runtime-title').textContent = "SmartSpectra couldn't start on this computer";
+            $('runtime-body').textContent = 'This usually means Microsoft\'s Visual C++ Redistributable (x64) or the graphics driver needs installing or updating. Install the Microsoft component below, update your graphics driver from Windows Update, then reopen Hear a Smile. Listening works without it.';
+        }
+        if (blocked) {
+            $('consent-check').checked = false;
+            $('consent-yes').disabled = true;
+            $('consent-check').disabled = true;
+            app.show('consent');
+            return;
+        }
+        $('consent-check').disabled = false;
         if (store.hasConsent() && (store.getApiKey() || app.simulator)) { start(); return; }
         $('consent-check').checked = false;
         $('consent-yes').disabled = true;
@@ -63,6 +81,7 @@ function createSharer(app) {
         $('btn-pause').firstChild.textContent = 'Pause sharing ';
         $('monitor').checked = store.getSettings().monitor;
         app.show('share');
+        app.showRelayHint('relay-hint-share');
         app.setCam(true, 'Camera starting');
         relay.connect(store.getSettings().relayUrl, state.code, 'sharer');
         state.tickTimer = setInterval(() => detector.tick(), 250);
@@ -221,6 +240,7 @@ function createSharer(app) {
         start();
     });
     $('consent-no').addEventListener('click', () => app.goWelcome({ speak: false }));
+    $('get-runtime').addEventListener('click', () => window.open('https://aka.ms/vs/17/release/vc_redist.x64.exe', '_blank'));
     const saveKey = () => {
         const k = $('key-input').value.trim(); if (!k) return;
         store.setApiKey(k); $('key-input').value = ''; $('key-form').hidden = true; app.toast('Key saved on this computer.');

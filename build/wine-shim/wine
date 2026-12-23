@@ -1,0 +1,20 @@
+#!/usr/bin/env node
+// build/wine-shim/wine — used only when building the Windows installer on
+// Linux or macOS (see build/dist-win.js). electron-builder runs a small
+// "uninstaller generator" exe under Wine just so it can save the uninstaller.
+// Instead, this reads the uninstaller straight out of that exe with
+// electron-builder's own pure-JavaScript reader (the one it already uses on
+// macOS Catalina), so no Wine is needed.
+'use strict';
+const path = require('path');
+const installer = process.argv[2];
+if (!installer || !/\.exe$/i.test(installer)) {
+    console.error('wine-shim: only the NSIS uninstaller step is supported, got:', process.argv.slice(2).join(' '));
+    process.exit(1);
+}
+const projectRoot = path.join(__dirname, '..', '..');
+const { UninstallerReader } = require(require.resolve('app-builder-lib/out/targets/nsis/nsisUtil', { paths: [projectRoot] }));
+const uninstaller = path.join(path.dirname(installer), `${path.basename(installer, 'exe')}__uninstaller.exe`);
+UninstallerReader.exec(installer, uninstaller)
+    .then(() => console.log('wine-shim: wrote', path.basename(uninstaller)))
+    .catch((err) => { console.error('wine-shim:', err.message); process.exit(1); });

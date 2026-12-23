@@ -42,6 +42,7 @@ const server = http.createServer((req, res) => {
 });
 
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG_BYTES });
+wss.on('error', () => { /* surfaced through the http server */ });
 
 wss.on('connection', (ws) => {
     ws.isAlive = true;
@@ -117,8 +118,18 @@ setInterval(() => {
     }
 }, 25000).unref();
 
-server.listen(PORT, () => {
-    console.log(`Hear a Smile relay listening on :${PORT} (ws path /ws)`);
-});
+// Run directly (`node relay.js`, Railway) or embedded in the desktop app.
+function startRelay({ port = PORT, host } = {}) {
+    return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, host, () => {
+            server.off('error', reject);
+            console.log(`Hear a Smile relay listening on ${host || '*'}:${port} (ws path /ws)`);
+            resolve(server);
+        });
+    });
+}
 
-module.exports = { server, wss, rooms };
+if (require.main === module) startRelay().catch((e) => { console.error(e.message); process.exit(1); });
+
+module.exports = { startRelay, server, wss, rooms };

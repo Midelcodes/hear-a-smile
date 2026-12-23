@@ -37,6 +37,7 @@
                     </button>
                 </div>
                 <p class="hint-text">Keyboard everywhere: <kbd>H</kbd> help · <kbd>R</kbd> repeat · <kbd>M</kbd> mute · <kbd>V</kbd> voice output. Headphones recommended.</p>
+                <p class="fineprint">For personal calls between adults (18+) who both agree. Not for work meetings, job interviews or classes. Not a medical device. See the Terms of Use in the repository (TERMS.md).</p>
             </div>
         </section>
 
@@ -54,10 +55,12 @@
                 </div>
                 <ul class="facts">
                     <li><strong>Your camera is on only while you share.</strong> You always see your preview and a red <em>Camera on</em> marker. <em>End</em> turns it off.</li>
-                    <li><strong>Video never leaves this laptop.</strong> Presage's SmartSpectra SDK analyses it here. Hear a Smile records, saves and uploads no video, images or audio.</li>
+                    <li><strong>For personal calls only, between adults.</strong> You and your partner must both be 18 or older. Don't use it in work meetings, job interviews, classes or any workplace or school setting: Presage's terms forbid using the SDK to infer emotions there.</li>
+                    <li><strong>Video and face data never leave this laptop.</strong> Presage's SmartSpectra SDK analyses frames here. Per Presage, images, video, audio and face data (such as landmark positions) are not sent to Presage, and Hear a Smile records, saves and uploads none of them.</li>
                     <li><strong>Only cue names are sent</strong>, like "smile", "nod" or "looked away", to the one person who joins with your code, through a relay that stores nothing. You see every cue as it's sent.</li>
                     <li><strong>You choose what's shared.</strong> You can pause sharing at any time (<kbd>P</kbd>).</li>
                     <li><strong>Cues describe faces, not feelings.</strong> Expression detection is a best guess, and a cue can be wrong. Worried looks and frowns are off unless you both turn them on.</li>
+                    <li><strong>What Presage's SDK sends to Presage.</strong> To check the API key and deliver its models, the SDK sends Presage app credentials, hashed device identifiers, the SDK version and your IP address, plus usage counts (not values). Per Presage's SDK Privacy Policy, during each session it also automatically sends any derived measurements (such as heart rate or breathing rate) with session identifiers, which Presage uses to generate AI "Insights" with Anthropic; developers can't turn this off. Hear a Smile asks the SDK only for face signals and never uses Insights. Presage stores this in the United States and keeps usage records for up to 365 days.</li>
                     <li><strong>SDK diagnostics (telemetry) are off</strong> unless you turn them on in Settings. Per Presage, they never include video or measured values.</li>
                     <li><strong>Only you in frame,</strong> and only with your partner's agreement. Not for monitoring anyone.</li>
                 </ul>
@@ -65,7 +68,18 @@
                     <legend>What may your partner hear?</legend>
                     <div id="share-groups"></div>
                 </fieldset>
-                <label class="check"><input id="consent-check" type="checkbox"> I understand, and I agree to turn on my camera and share these cues.</label>
+                <details class="terms">
+                    <summary>Read the Terms of Use</summary>
+                    <ul>
+                        <li>These terms, not Presage's, govern Hear a Smile. Presage's <em>SmartSpectra SDK Privacy Policy</em> describes what the SDK sends to Presage.</li>
+                        <li>For adults (18+) on personal calls only, and only when both people agree. Not for workplaces, job interviews, schools or classes, and never to make decisions about anyone's employment, insurance, credit, housing, education, benefits, truthfulness or credibility, or for law enforcement or immigration.</li>
+                        <li>Not a medical device and not a certified assistive device. Not for diagnosis, treatment or emergencies. Cues are estimates and can be wrong.</li>
+                        <li>Don't reverse engineer, decompile or try to extract the SmartSpectra SDK, its models or algorithms.</li>
+                        <li>Provided "as is", without warranty. To the fullest extent the law allows, neither the author nor Presage Technologies or its licensors gives any warranty or accepts liability for anything arising from its use.</li>
+                        <li>Questions: open an issue at github.com/Midelcodes/hear-a-smile. Full text: TERMS.md in the repository.</li>
+                    </ul>
+                </details>
+                <label class="check"><input id="consent-check" type="checkbox"> My partner and I are both 18 or older, this is a personal call, and I agree to the Terms of Use, to turn on my camera and to share these cues.</label>
                 <div class="actions">
                     <button id="consent-yes" class="primary" disabled>Turn on camera and get a code</button>
                     <button id="consent-no" class="ghost">Back</button>
@@ -120,12 +134,23 @@
                     <input id="code-input" class="code-input" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="9" aria-describedby="code-help">
                     <button id="code-join" class="primary">Connect</button>
                 </div>
-                <p id="code-help" class="hint-text">Letters and numbers. Spaces don't matter. Press Enter to connect.</p>
+                <p id="code-help" class="hint-text">Letters and numbers. Spaces don't matter. Press Enter to connect. By connecting, you confirm you're 18 or older, this is a personal call (not work, an interview or a class), and you agree to the Terms of Use.</p>
                 <div class="actions">
                     <button id="btn-tour" class="ghost">Learn the sounds <kbd>T</kbd></button>
                     <button id="join-back" class="ghost">Back</button>
                 </div>
                 <div id="sound-list" class="sound-list" aria-label="Sound previews"></div>
+                <details class="terms">
+                    <summary>Read the Terms of Use</summary>
+                    <ul>
+                        <li>These terms, not Presage's, govern Hear a Smile. Presage's <em>SmartSpectra SDK Privacy Policy</em> describes what the SDK sends to Presage.</li>
+                        <li>For adults (18+) on personal calls only, and only when both people agree. Not for workplaces, job interviews, schools or classes, and never to make decisions about anyone's employment, insurance, credit, housing, education, benefits, truthfulness or credibility, or for law enforcement or immigration.</li>
+                        <li>Not a medical device and not a certified assistive device. Not for diagnosis, treatment or emergencies. Cues are estimates and can be wrong.</li>
+                        <li>Don't reverse engineer, decompile or try to extract the SmartSpectra SDK, its models or algorithms.</li>
+                        <li>Provided "as is", without warranty. To the fullest extent the law allows, neither the author nor Presage Technologies or its licensors gives any warranty or accepts liability for anything arising from its use.</li>
+                        <li>Questions: open an issue at github.com/Midelcodes/hear-a-smile. Full text: TERMS.md in the repository.</li>
+                    </ul>
+                </details>
             </div>
         </section>
 
@@ -199,7 +224,7 @@
                     </select>
                 </label>
                 <label class="check"><input id="set-telemetry" type="checkbox"> Share SmartSpectra SDK diagnostics with Presage</label>
-                <p class="hint-text">Diagnostics are session summaries and readiness reports. Per Presage they contain no video or measured values, but they are linked to your key's account. Off by default.</p>
+                <p class="hint-text">Diagnostics are session summaries and readiness reports. Per Presage they contain no video or measured values, but they are linked to your key's account and kept for up to 365 days. Off by default. Turning them off doesn't stop the SDK's key check, model delivery or Insights (see the consent screen).</p>
             </fieldset>
             <fieldset class="danger-zone">
                 <legend>Your data</legend>

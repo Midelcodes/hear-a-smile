@@ -134,3 +134,9 @@ fieldset.share-groups legend { font-weight: 700; padding: 0 6px; }
 
 @media (max-width: 960px) { .share-grid, .roles { grid-template-columns: 1fr; } h1 { font-size: 38px; } }
 @media (prefers-reduced-motion: reduce) { .screen, .last-cue.pop { animation: none; } }
+
+.fineprint { font-size: 13.5px; color: var(--ink-3) !important; margin-top: 10px !important; max-width: 820px; }
+details.terms { margin: 12px 0; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; background: rgba(255, 255, 255, 0.03); }
+details.terms summary { cursor: pointer; font-weight: 600; }
+details.terms ul { margin: 10px 0 2px; padding-left: 20px; color: var(--ink-2); line-height: 1.5; font-size: 14.5px; }
+details.terms li { margin-bottom: 6px; }

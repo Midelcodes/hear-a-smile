@@ -6,6 +6,8 @@ Blind and low-vision people miss half of a video call: the smile when a joke lan
 
 Built for the [DEV × Presage SmartSpectra SDK Challenge, Round Two](https://dev.to/challenges/presage-2026-12-09).
 
+**For personal calls between adults (18+) who both agree.** Not for work meetings, job interviews, classes or any workplace or school setting. Not a medical or certified assistive device. See the [Terms of Use](TERMS.md).
+
 > Demo video: _add link_ · DEV post: _add link_
 
 | Sharer (camera side) | Listener |
@@ -48,6 +50,7 @@ Listeners can switch between **sounds**, **words** (spoken quietly), or **both**
 - **Both people choose, and the stricter choice wins.** The sharer picks what may be shared; the listener picks what they want to hear. A cue is sent only if both allow it. Worried looks and frowns are off by default on both sides, because misreading a frown costs more than missing a smile.
 - **Nothing leaves unseen.** The sharer's screen lists every cue with its outcome: *sent*, *not sent: paused*, *not sent: you turned this off*, *not sent: your partner turned this off*.
 - **Quiet, not chatty.** A cue fires only when an expression is strong and held, with a cooldown, so the sounds never compete with speech. Talking raises the nod threshold, so speaking doesn't read as nodding.
+- **Only when it can see you properly.** Presage's model card says face analysis doesn't work when the face is turned well away from the camera, so expression cues are held back while the head is turned or out of view.
 
 ## How it uses SmartSpectra
 
@@ -109,14 +112,31 @@ Then:
 
 - **Two-person consent.** The sharer reads a consent screen and ticks agreement before the camera starts; only someone they give the code to can join. The listener chooses what to hear. Either side can stop at any time: the sharer with Pause (<kbd>P</kbd>) or End (<kbd>X</kbd>), the listener with Leave (<kbd>X</kbd>).
 - **Visible camera state.** A live preview and a red *Camera on* marker show while sharing. *End* stops the SDK and releases the camera.
-- **Video never leaves the sharer's laptop.** SmartSpectra analyses frames on the device (per Presage's docs). Hear a Smile records, saves and uploads no video, images, audio or landmarks.
+- **For adults on personal calls only.** Both people must be 18 or older. Don't use it in work meetings, interviews, classes or any workplace or school setting: Presage's terms forbid using the SDK to infer emotions there.
+- **Video and face data never leave the sharer's laptop.** Per Presage's SDK Privacy Policy, images, video, audio and face data (such as landmark positions) are processed on the device and not sent to Presage. Hear a Smile records, saves and uploads none of them.
 - **What crosses the network:** a join message with the room code, cue names with a strength value (`{"type":"cue","cue":"smile","s":0.82}`), and on/off states (camera, paused, which cue groups are shared or wanted). That's all.
 - **The relay** (`server/relay.js`) pairs one sharer with one listener, forwards messages between them, and keeps nothing. Messages are capped at 1 KB and 30 per second, and rooms expire after 4 hours.
 - **Stored locally:** the sharer's API key, consent timestamp and settings. *Settings → Withdraw consent and delete local data* erases all of it. Cues are never stored; the recent list lives in memory and is gone when the app closes.
-- **SDK telemetry is off by default** (`enableTelemetry: false`) and can be turned on in Settings. Per [Presage's Telemetry and Privacy doc](https://github.com/Presage-Security/SmartSpectra/blob/main/docs/telemetry-and-privacy.md) it never includes video or measured values, but it is linked to the key's account.
-- **No AI services.** Spoken words use the operating system's voices. No text goes to any speech or AI service.
+- **What Presage's SDK sends to Presage** (per its [SDK Privacy Policy](https://presagetech.com/legal/privacy-policy)):
+  - App credentials, an app attestation token, hashed device identifiers, the SDK version and the request's IP address, to check the API key and deliver models.
+  - Usage records: session identifiers, start and end times and counts, not measurement values.
+  - Automatically, during each session, any derived measurements (such as heart rate, breathing rate or HRV) with session identifiers. Presage uses these to generate AI "Insights" with Anthropic, and developers can't turn this off.
+
+  Hear a Smile asks the SDK only for face signals and never requests, shows or uses Insights. Presage stores this information in the United States and keeps usage records and telemetry for up to 365 days.
+- **SDK telemetry is off by default** (`enableTelemetry: false`) and can be turned on in Settings. Per [Presage's Telemetry and Privacy doc](https://github.com/Presage-Security/SmartSpectra/blob/main/docs/telemetry-and-privacy.md) it never includes video or measured values, but it is linked to the key's account. Turning it off doesn't stop the key check, model delivery or Insights.
+- **Hear a Smile itself uses no AI service.** Spoken words use the operating system's voices, and the app sends no text to any speech or AI service.
 - **Camera scope.** The Electron main process grants camera access (video only, never the microphone) only to the app's own local page.
 - **Honest limits.** Expression detection is a best guess, and cues can be wrong or missed, especially in poor light, with the head turned, or with glasses glare. Cues arrive about a second after the expression. Hear a Smile is not a medical or assistive device certified for any purpose. It's a conversation aid, used only with both people's agreement and never for monitoring.
+
+## For judges and testers
+
+- **Live, with a camera:** the sharer needs a **Premium-enabled Presage API key**, because face metrics aren't on free keys. The listener needs no key. Follow "Run it", option A, to try both roles on one computer.
+- **Without a key or camera:** run `npm run relay`, then `npm run sim` (sharer with a simulated face that smiles, nods, shakes its head, looks away and laughs on a loop), then `npm run listener`, and type the code shown in the simulator window. That exercises the full sharer → relay → listener path.
+- No logins or accounts are needed beyond the Presage key.
+
+## Terms of Use
+
+Using Hear a Smile means agreeing to its [Terms of Use](TERMS.md): adults only, personal calls only, not for work or school settings, not medical, no reverse engineering of the SDK, provided as is. Questions go to [GitHub issues](https://github.com/Midelcodes/hear-a-smile/issues).
 
 ## Developing without a camera
 

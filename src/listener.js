@@ -20,7 +20,7 @@ function createListener(app) {
         app.show('join');
         $('code-input').value = '';
         setTimeout(() => $('code-input').focus(), 50);
-        app.announce('Type the six character code your partner reads to you, then press Enter. To learn the sounds first, press Tab to reach Learn the sounds.', { interrupt: true });
+        app.announce('Type the six character code your partner reads to you, then press Enter. By connecting, you confirm you are 18 or older and this is a personal call, not work, an interview or a class. To learn the sounds first, press Tab to reach Learn the sounds.', { interrupt: true });
     }
 
     function renderSoundList() {

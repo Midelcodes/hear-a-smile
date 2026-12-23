@@ -112,17 +112,22 @@ class CueDetector extends Emitter {
         }
         const k = this.k;
         const { happy, surprise } = this.ema;
+        // Presage's model card: face analysis doesn't work when the face is
+        // significantly rotated. Never fire expression cues while the head is
+        // turned or the face is out of view; smoothing keeps running so a cue
+        // can still fire once the person faces the camera again.
+        const facing = !this.away && (this.yaw == null || Math.abs(this.yaw) <= 0.15);
         const worried = this.ema.sad + this.ema.fear;
         const frown = this.ema.angry + this.ema.disgust + this.ema.contempt;
         const cap = (x) => Math.min(95, x);
 
-        this.hold('smile', happy >= cap(55 * k), happy < 30, 400, 3500, ts, () => {
+        this.hold('smile', happy >= cap(55 * k) && facing, happy < 30, 400, 3500, ts, () => {
             const laugh = this.talking(ts) && happy >= cap(78 * k);
             this.fire(laugh ? 'laugh' : 'smile', happy / 100, ts);
         });
-        this.hold('surprise', surprise >= cap(50 * k), surprise < 25, 250, 4000, ts, () => this.fire('surprise', surprise / 100, ts));
-        this.hold('worried', worried >= cap(55 * k), worried < 30, 1500, 10000, ts, () => this.fire('worried', Math.min(1, worried / 100), ts));
-        this.hold('frown', frown >= cap(55 * k), frown < 30, 1500, 10000, ts, () => this.fire('frown', Math.min(1, frown / 100), ts));
+        this.hold('surprise', surprise >= cap(50 * k) && facing, surprise < 25, 250, 4000, ts, () => this.fire('surprise', surprise / 100, ts));
+        this.hold('worried', worried >= cap(55 * k) && facing, worried < 30, 1500, 10000, ts, () => this.fire('worried', Math.min(1, worried / 100), ts));
+        this.hold('frown', frown >= cap(55 * k) && facing, frown < 30, 1500, 10000, ts, () => this.fire('frown', Math.min(1, frown / 100), ts));
     }
 
     hold(name, on, off, holdMs, cooldownMs, ts, fire) {

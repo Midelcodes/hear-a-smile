@@ -7,7 +7,7 @@
 const { Voice } = require('./voice');
 const { CueSounds } = require('./sounds');
 const { RelayClient } = require('./relay');
-const { store } = require('./store');
+const { store, DEFAULT_RELAY } = require('./store');
 const { createSharer } = require('./sharer');
 const { createListener } = require('./listener');
 
@@ -127,7 +127,7 @@ function createApp({ source, simulator = false, clock = defaultClock }) {
     }
 
     $('btn-settings').addEventListener('click', openSettings);
-    $('set-relay').addEventListener('change', (e) => app.saveSetting({ relayUrl: e.target.value.trim() || 'ws://localhost:8787' }));
+    $('set-relay').addEventListener('change', (e) => app.saveSetting({ relayUrl: e.target.value.trim() || DEFAULT_RELAY }));
     $('set-voice').addEventListener('change', (e) => { app.saveSetting({ voice: e.target.value }); app.voice.setMode(e.target.value); });
     $('set-style').addEventListener('change', (e) => { app.saveSetting({ cueStyle: e.target.value }); listener.refreshStyle(); });
     $('set-volume').addEventListener('input', (e) => { const v = Number(e.target.value) / 100; app.saveSetting({ volume: v }); app.sounds.setVolume(v); });

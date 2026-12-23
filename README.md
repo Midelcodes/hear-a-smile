@@ -78,9 +78,9 @@ All SDK calls are in [`src/sources/presage-face.js`](src/sources/presage-face.js
 - Microsoft's free **Visual C++ Redistributable (x64)**. Most PCs already have it. If yours doesn't, the app says so and links to [Microsoft's download](https://aka.ms/vs/17/release/vc_redist.x64.exe) instead of crashing;
 - an up-to-date graphics driver (the SDK uses Vulkan).
 
-**Try both roles on one PC:** open the app and choose *I'm sharing*, then press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> to open a test listener window and type the code there. A relay is built into the app for this, so nothing else needs to run.
+**Try both roles on one PC:** open the app and choose *I'm sharing*, then press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>L</kbd> to open a test listener window and type the code there.
 
-**Use it between two PCs:** both people set **Settings → Relay address** to the same internet relay (option C below).
+**Use it between two PCs:** nothing to set up. The app connects through the public Hear a Smile relay (`wss://hear-a-smile-production.up.railway.app`) by default, so the sharer reads their code to the listener over the call and that's it.
 
 **Uninstall:** Windows Settings → Apps → Installed apps → Hear a Smile → Uninstall. This also deletes the saved key and settings.
 
@@ -94,9 +94,9 @@ cd hear-a-smile
 npm install
 ```
 
-You also need a **relay**, a tiny server that passes cue names between the two laptops. Pick one:
+The two people connect through a **relay**, a tiny server that passes cue names between them. By default the app uses the public relay at `wss://hear-a-smile-production.up.railway.app`, so you don't need to run anything. To use another one, set **Settings → Relay address**:
 
-**A. Try everything on one computer.** The app has a relay built in (on `ws://localhost:8787`), so:
+**A. Try everything on one computer.** Works with the default relay, or offline with the relay built into the app (`ws://localhost:8787`):
 ```powershell
 npm start            # choose "I'm sharing", then press Ctrl+Shift+L for a test listener window
 ```
@@ -104,8 +104,8 @@ npm start            # choose "I'm sharing", then press Ctrl+Shift+L for a test 
 
 **B. Two laptops on the same Wi-Fi.** On one laptop run `npm run relay` before opening the app (the built-in relay only accepts connections from its own computer) and allow it through the Windows firewall for private networks. On both laptops, open **Settings → Relay address** and enter `ws://<that laptop's IP>:8787` (find the IP with `ipconfig`).
 
-**C. Two laptops anywhere (deploy the relay to Railway, about 2 minutes).**
-1. Push this repo to GitHub.
+**C. Your own internet relay (Railway, about 2 minutes).** The public relay is deployed this way.
+1. Fork this repo on GitHub.
 2. In Railway: **New Project → Deploy from GitHub repo →** pick it, then in the service's **Settings** set **Root Directory** to `server`. Railway runs `npm start` and sets `PORT`.
 3. Under **Settings → Networking**, click **Generate Domain**.
 4. On both laptops, set **Settings → Relay address** to `wss://<your-domain>`.
@@ -116,7 +116,9 @@ Then:
 
 > **VS Code terminal?** Run `Remove-Item Env:ELECTRON_RUN_AS_NODE` first, or use a normal PowerShell window.
 
-**Building the Windows installer:** `npm run dist:win` writes `Hear-a-Smile-Setup-<version>.exe` and `Hear-a-Smile-Portable-<version>.exe` to `release/`. It works on Windows, and on Linux or macOS without Wine: [`build/after-pack.js`](build/after-pack.js) sets the icon and version details with resedit, and [`build/wine-shim/wine`](build/wine-shim/wine) extracts the NSIS uninstaller with electron-builder's own reader.
+**Releases:** pushing a version tag (`git tag v1.0.1 && git push origin v1.0.1`) runs [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml), which builds both .exe files on Windows and publishes them as a GitHub release.
+
+**Building the Windows installer yourself:** `npm run dist:win` writes `Hear-a-Smile-Setup-<version>.exe` and `Hear-a-Smile-Portable-<version>.exe` to `release/`. It works on Windows, and on Linux or macOS without Wine: [`build/after-pack.js`](build/after-pack.js) sets the icon and version details with resedit, and [`build/wine-shim/wine`](build/wine-shim/wine) extracts the NSIS uninstaller with electron-builder's own reader.
 
 ### Keys
 
@@ -134,7 +136,7 @@ Then:
 - **For adults on personal calls only.** Both people must be 18 or older. Don't use it in work meetings, interviews, classes or any workplace or school setting: Presage's terms forbid using the SDK to infer emotions there.
 - **Video and face data never leave the sharer's laptop.** Per Presage's SDK Privacy Policy, images, video, audio and face data (such as landmark positions) are processed on the device and not sent to Presage. Hear a Smile records, saves and uploads none of them.
 - **What crosses the network:** a join message with the room code, cue names with a strength value (`{"type":"cue","cue":"smile","s":0.82}`), and on/off states (camera, paused, which cue groups are shared or wanted). That's all.
-- **The relay** (`server/relay.js`) pairs one sharer with one listener, forwards messages between them, and keeps nothing. Messages are capped at 1 KB and 30 per second, and rooms expire after 4 hours.
+- **The relay** (`server/relay.js`) pairs one sharer with one listener, forwards messages between them, and keeps nothing: no cue history, no accounts, no logs of its own. Messages are capped at 1 KB and 30 per second, and rooms expire after 4 hours. The public relay (`wss://hear-a-smile-production.up.railway.app`) runs on Railway in the US; like any web host, Railway's own request logs may record connecting IP addresses. Use `ws://localhost:8787` or your own relay if you'd rather not.
 - **Stored locally:** the sharer's API key, consent timestamp and settings. *Settings → Withdraw consent and delete local data* erases all of it. Cues are never stored; the recent list lives in memory and is gone when the app closes.
 - **What Presage's SDK sends to Presage** (per its [SDK Privacy Policy](https://presagetech.com/legal/privacy-policy)):
   - App credentials, an app attestation token, hashed device identifiers, the SDK version and the request's IP address, to check the API key and deliver models.

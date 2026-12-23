@@ -8,8 +8,13 @@ const KEYS = { apiKey: 'has.apiKey', consent: 'has.consent.v1', settings: 'has.s
 
 const defaultGroups = () => Object.fromEntries(Object.entries(GROUPS).map(([k, g]) => [k, g.on]));
 
+// The public relay (server/relay.js on Railway). It only forwards cue names
+// between the two people in a room and stores nothing. Settings can point at
+// ws://localhost:8787 (built into the app) or your own relay instead.
+const DEFAULT_RELAY = 'wss://hear-a-smile-production.up.railway.app';
+
 const DEFAULT_SETTINGS = {
-    relayUrl: 'ws://localhost:8787',
+    relayUrl: DEFAULT_RELAY,
     voice: 'app',
     volume: 0.7,
     cueStyle: 'sounds',       // 'sounds' | 'both' | 'words'
@@ -46,4 +51,4 @@ const store = {
     wipe() { Object.values(KEYS).forEach(remove); },
 };
 
-module.exports = { store, DEFAULT_SETTINGS };
+module.exports = { store, DEFAULT_SETTINGS, DEFAULT_RELAY };

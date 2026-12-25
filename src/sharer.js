@@ -130,7 +130,7 @@ function createSharer(app) {
         const low = err && err.name === 'SustainedLowFrameRate';
         const fps = state.fps ? ` Your camera was giving about ${state.fps} frames per second; it needs ${MIN_FPS} or more.` : '';
         $('cam-stopped-text').textContent = low
-            ? `The frame rate stayed too low for SmartSpectra.${fps} Turn on a light in front of you (low light makes webcams slow down), close other apps using the camera or a lot of CPU, then restart.`
+            ? `The frame rate stayed too low for SmartSpectra.${fps} Webcams slow down in dim light: turn on a bright lamp facing you (not behind you), close other apps using the camera, then restart. To check, open the Windows Camera app: if it looks choppy too, the room is too dark for this webcam.`
             : ((err && (err.friendly || err.message)) || 'The camera stopped unexpectedly.') + ' Then press Restart camera.';
         $('cam-stopped').hidden = false;
         app.setCam(false, 'Camera stopped');
@@ -285,6 +285,18 @@ function createSharer(app) {
     });
 
     source.on('face', (face) => { if (state.on) detector.ingest(face, face.arrival); });
+
+    source.on('lowlight', ({ before, after, unsupported }) => {
+        if (!state.on) return;
+        if (unsupported) {
+            app.toast(`Your camera is giving only ${before} frames per second, and it doesn't let apps change its exposure. Turn on a bright light in front of your face, or SmartSpectra will stop.`, 12000);
+        } else {
+            const helped = after != null && after >= 24;
+            app.toast(helped
+                ? `Low light: the camera was slowing down (${before} frames per second), so Hear a Smile shortened its exposure. It's now at ${after}. The picture looks darker; more light in front of you still helps.`
+                : `Low light: the camera is giving only ${after != null ? after : before} frames per second even with a shorter exposure. Turn on a bright lamp facing you, or SmartSpectra will stop.`, 12000);
+        }
+    });
 
     source.on('error', (e) => {
         console.error('[hear-a-smile] SDK error', e);

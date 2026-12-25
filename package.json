@@ -1,6 +1,6 @@
 {
   "name": "hear-a-smile",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Hear your video-call partner's smiles, nods and looks as gentle sounds. Built for blind and low-vision people on the Presage SmartSpectra SDK.",
   "main": "main.js",

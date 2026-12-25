@@ -47,6 +47,33 @@ const QUALITY = {
     sharp: { width: 1280, height: 720 },
 };
 
+// Frames the camera produced over `ms` (track.stats counts them at the source).
+function measureFps(track, ms) {
+    if (!track || !track.stats || typeof track.stats.totalFrames !== 'number') return Promise.resolve(null);
+    const a = track.stats.totalFrames;
+    const t = performance.now();
+    return new Promise((resolve) => setTimeout(() => {
+        resolve(Math.round(((track.stats.totalFrames - a) * 1000) / (performance.now() - t)));
+    }, ms));
+}
+
+// In low light, webcams lengthen each exposure and drop to 8-15 fps. Where the
+// camera lets us, cap the exposure at 30 ms (fits 30 fps): the picture gets
+// darker but the frame rate stays up. Chrome's exposureTime unit is 100 µs.
+async function shortenExposure(track) {
+    const caps = track && track.getCapabilities ? track.getCapabilities() : {};
+    if (!caps.exposureMode || !caps.exposureMode.includes('manual') || !caps.exposureTime) return false;
+    const t = Math.max(caps.exposureTime.min, Math.min(caps.exposureTime.max, 300));
+    try {
+        await track.applyConstraints({ advanced: [{ exposureMode: 'manual', exposureTime: t }] });
+        console.log('[hear-a-smile] low light: exposure capped at', t / 10, 'ms');
+        return true;
+    } catch (err) {
+        console.warn('[hear-a-smile] could not set exposure', err);
+        return false;
+    }
+}
+
 async function openCamera(cameraId, quality) {
     const size = QUALITY[quality] || QUALITY.smooth;
     const base = cameraId ? { deviceId: { exact: cameraId } } : { facingMode: 'user' };
@@ -165,8 +192,37 @@ class PresageFaceSource extends Emitter {
         }
         const track = this.ownStream.getVideoTracks()[0];
         if (track) console.log('[hear-a-smile] camera settings', JSON.stringify(track.getSettings()));
-        sdk.useMediaStream(this.ownStream);
         this.emit('stream', this.ownStream);
+
+        // Check the camera's real frame rate before SmartSpectra starts (it
+        // stops a session that stays under ~25 fps), and switch to the
+        // low-light exposure if that helps.
+        this.lowLight = false;
+        await new Promise((r) => setTimeout(r, 500)); // let the camera settle
+        if (!this.sdk) return;
+        const fps = await measureFps(track, 1500);
+        if (!this.sdk) return;
+        if (fps != null && fps < 24 && await shortenExposure(track)) {
+            this.lowLight = true;
+            const after = await measureFps(track, 1500);
+            if (!this.sdk) return;
+            this.emit('lowlight', { before: fps, after });
+        } else if (fps != null && fps < 24) {
+            this.emit('lowlight', { before: fps, after: null, unsupported: true });
+        }
+        // Keep watching: if the light drops mid-call, try the same fix once.
+        let slow = 0;
+        this.monitor = setInterval(async () => {
+            if (!this.sdk || this.lowLight) return;
+            const f = await measureFps(track, 900);
+            slow = f != null && f < 22 ? slow + 1 : 0;
+            if (slow >= 2 && !this.lowLight && await shortenExposure(track)) {
+                this.lowLight = true;
+                this.emit('lowlight', { before: f, after: null });
+            }
+        }, 1000);
+
+
 
         try {
             await sdk.start();
@@ -185,6 +241,7 @@ class PresageFaceSource extends Emitter {
     async stop() {
         const sdk = this.sdk;
         this.sdk = null;
+        if (this.monitor) { clearInterval(this.monitor); this.monitor = null; }
         if (sdk) {
             try { await sdk.stop(); } catch (e) { /* may already be stopped */ }
             try { sdk.destroy(); } catch (e) { /* already destroyed */ }

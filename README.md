@@ -66,9 +66,9 @@ All SDK calls are in [`src/sources/presage-face.js`](src/sources/presage-face.js
 
 ## Install on Windows (no coding needed)
 
-1. Download **`Hear-a-Smile-Setup-1.0.1.exe`** from the [Releases page](https://github.com/Midelcodes/hear-a-smile/releases/latest) and open it. It installs for your Windows account only (no admin password), adds desktop and Start-menu shortcuts, and opens the app.
+1. Download **`Hear-a-Smile-Setup-1.0.2.exe`** from the [Releases page](https://github.com/Midelcodes/hear-a-smile/releases/latest) and open it. It installs for your Windows account only (no admin password), adds desktop and Start-menu shortcuts, and opens the app.
 2. Because the app isn't code-signed yet, Windows SmartScreen may show "Windows protected your PC". Click **More info**, then **Run anyway**.
-3. Can't install apps on this PC? Use **`Hear-a-Smile-Portable-1.0.1.exe`** instead. It runs without installing, but it starts more slowly because it unpacks itself each time.
+3. Can't install apps on this PC? Use **`Hear-a-Smile-Portable-1.0.2.exe`** instead. It runs without installing, but it starts more slowly because it unpacks itself each time.
 
 **Listening** works on any 64-bit Windows 10 or 11 PC. It needs no key, no camera and nothing else.
 

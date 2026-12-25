@@ -140,6 +140,12 @@ function createSharer(app) {
     async function restartCamera() {
         if (!state.on || !state.camStopped) return;
         detector.reset();
+        $('btn-restart-cam').disabled = true;
+        // Windows can take a moment to release the camera after a stop;
+        // reopening at once can give a black picture.
+        await new Promise((r) => setTimeout(r, 1200));
+        $('btn-restart-cam').disabled = false;
+        if (!state.on) return;
         if (await startCamera()) {
             state.paused = false;
             $('btn-pause').firstChild.textContent = 'Pause sharing ';
@@ -208,40 +214,58 @@ function createSharer(app) {
     source.on('stream', (stream) => {
         const v = $('preview');
         v.srcObject = stream || null;
-        if (stream) { v.play().catch(() => {}); watchFps(v); } else stopFps();
+        if (stream) { v.play().catch(() => {}); watchFps(stream, v); } else stopFps();
     });
 
     // Live frame-rate readout, so the sharer can see low light slowing the
     // camera down before SmartSpectra gives up.
+    // Uses the track's own frame counter (frames the camera produced) where
+    // available, otherwise frames presented in the preview. Each new stream
+    // gets a fresh counter, so restarts never add up.
     let fpsTimer = null;
-    let fpsFrames = 0;
-    let fpsVideo = null;
-    function onFrame() {
-        fpsFrames++;
-        if (fpsVideo && fpsVideo.srcObject) fpsVideo.requestVideoFrameCallback(onFrame);
-    }
-    function watchFps(v) {
+    let fpsGen = 0;
+    function watchFps(stream, v) {
         stopFps();
-        fpsVideo = v;
-        fpsFrames = 0;
-        if (typeof v.requestVideoFrameCallback !== 'function') return;
-        v.requestVideoFrameCallback(onFrame);
+        const gen = ++fpsGen;
+        const track = stream.getVideoTracks()[0];
+        const useStats = !!(track && track.stats && typeof track.stats.totalFrames === 'number');
+        let presented = 0;
+        if (!useStats && typeof v.requestVideoFrameCallback === 'function') {
+            const onFrame = (_now, meta) => {
+                if (gen !== fpsGen) return;
+                presented = meta && typeof meta.presentedFrames === 'number' ? meta.presentedFrames : presented + 1;
+                v.requestVideoFrameCallback(onFrame);
+            };
+            v.requestVideoFrameCallback(onFrame);
+        }
+        let lastCount = null;
+        let lastT = performance.now();
         fpsTimer = setInterval(() => {
-            const fps = fpsFrames; fpsFrames = 0;
-            if (!fps) return;
-            state.fps = fps;
-            const el = $('cam-fps');
-            const low = fps < MIN_FPS;
-            el.textContent = low
-                ? `Camera: ${fps} frames per second. Too low (needs ${MIN_FPS}+): add light in front of you or close other apps.`
-                : `Camera: ${fps} frames per second`;
-            el.classList.toggle('low', low);
+            if (gen !== fpsGen) return;
+            const count = useStats ? track.stats.totalFrames : presented;
+            const now = performance.now();
+            if (lastCount != null && now > lastT) {
+                const fps = Math.round(((count - lastCount) * 1000) / (now - lastT));
+                if (fps > 0) {
+                    state.fps = fps;
+                    const s = track ? track.getSettings() : {};
+                    const mode = s.width && s.height ? ` (camera mode ${s.width}×${s.height}${s.frameRate ? ` at ${Math.round(s.frameRate)}` : ''})` : '';
+                    const el = $('cam-fps');
+                    const low = fps < MIN_FPS;
+                    el.textContent = low
+                        ? `Camera: ${fps} frames per second${mode}. Too low (needs ${MIN_FPS}+): add light in front of you or close other apps.`
+                        : `Camera: ${fps} frames per second${mode}`;
+                    el.classList.toggle('low', low);
+                }
+            }
+            lastCount = count;
+            lastT = now;
         }, 1000);
     }
     function stopFps() {
+        fpsGen++;
         if (fpsTimer) clearInterval(fpsTimer);
         fpsTimer = null;
-        fpsVideo = null;
         $('cam-fps').textContent = '';
         $('cam-fps').classList.remove('low');
     }

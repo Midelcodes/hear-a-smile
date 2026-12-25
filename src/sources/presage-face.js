@@ -50,14 +50,25 @@ const QUALITY = {
 async function openCamera(cameraId, quality) {
     const size = QUALITY[quality] || QUALITY.smooth;
     const base = cameraId ? { deviceId: { exact: cameraId } } : { facingMode: 'user' };
+    // First every mode that promises 24+ fps (chosen size, then other common
+    // sizes), then the chosen size at whatever rate the camera can manage.
+    const sizes = [size, QUALITY.sharp, { width: 640, height: 360 }, QUALITY.smooth]
+        .filter((s, i, all) => all.findIndex((t) => t.width === s.width && t.height === s.height) === i);
     const attempts = [
-        { ...base, width: { ideal: size.width }, height: { ideal: size.height }, frameRate: { min: 24, ideal: 30 } },
+        ...sizes.map((s) => ({ ...base, width: { ideal: s.width }, height: { ideal: s.height }, frameRate: { min: 24, ideal: 30 } })),
         { ...base, width: { ideal: size.width }, height: { ideal: size.height }, frameRate: { ideal: 30 } },
         { ...base },
     ];
     let lastErr = null;
     for (const video of attempts) {
-        try { return await navigator.mediaDevices.getUserMedia({ video, audio: false }); } catch (err) {
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+            // Some cameras accept a 24+ fps request but report a slower mode.
+            const track = stream.getVideoTracks()[0];
+            const fr = track && track.getSettings().frameRate;
+            if (video.frameRate && video.frameRate.min && fr && fr < 24) { stream.getTracks().forEach((t) => t.stop()); continue; }
+            return stream;
+        } catch (err) {
             lastErr = err;
             // Only a constraint the camera can't meet is worth retrying looser.
             if (!err || (err.name !== 'OverconstrainedError' && err.name !== 'ConstraintNotSatisfiedError')) break;

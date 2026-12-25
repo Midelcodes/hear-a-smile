@@ -2,9 +2,9 @@ Hear a Smile turns your video-call partner's smiles, nods and looks into gentle 
 
 ### Install (Windows 10 or 11, 64-bit)
 
-1. Download **Hear-a-Smile-Setup-1.0.0.exe** below and open it. It installs for your Windows account only (no admin password), adds desktop and Start-menu shortcuts, and opens the app.
+1. Download **Hear-a-Smile-Setup-{{VERSION}}.exe** below and open it. It installs for your Windows account only (no admin password), adds desktop and Start-menu shortcuts, and opens the app.
 2. The app isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**.
-3. Can't install apps on this PC? Use **Hear-a-Smile-Portable-1.0.0.exe**. It runs without installing but starts more slowly.
+3. Can't install apps on this PC? Use **Hear-a-Smile-Portable-{{VERSION}}.exe**. It runs without installing but starts more slowly.
 
 ### Use it
 

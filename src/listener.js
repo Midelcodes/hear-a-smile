@@ -159,7 +159,9 @@ function createListener(app) {
         if (typeof msg.paused === 'boolean' && msg.paused !== state.paused) {
             state.paused = msg.paused;
             sounds.play(msg.paused ? 'paused' : 'resumed');
-            setStatus(msg.paused ? 'Your partner paused sharing.' : 'Your partner resumed sharing.');
+            setStatus(msg.paused
+                ? (msg.reason === 'camera' ? 'Your partner\'s camera stopped. Stay here: cues come back when they restart it.' : 'Your partner paused sharing.')
+                : 'Your partner resumed sharing.');
         }
         if (Array.isArray(msg.shares)) state.shares = msg.shares;
     }

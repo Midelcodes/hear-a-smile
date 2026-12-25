@@ -13,7 +13,11 @@ const NO_FACE = /noface|facenotfound|nosubject|face_not|no_face/i;
 function createSharer(app) {
     const { $, store, source, relay, sounds, clock } = app;
     const detector = new CueDetector({ clock });
-    const state = { on: false, paused: false, code: '', partner: false, partnerWants: null, seq: 0, tickTimer: null };
+    const state = {
+        on: false, paused: false, code: '', partner: false, partnerWants: null, seq: 0, tickTimer: null,
+        camStopped: false, lastError: null, fps: 0,
+    };
+    const MIN_FPS = 25; // Presage's pipeline needs a sustained ~25 fps.
 
     function applySensitivity() { detector.setSensitivity(store.getSettings().sensitivity); }
     applySensitivity();
@@ -82,19 +86,66 @@ function createSharer(app) {
         $('monitor').checked = store.getSettings().monitor;
         app.show('share');
         app.showRelayHint('relay-hint-share');
-        app.setCam(true, 'Camera starting');
         relay.connect(store.getSettings().relayUrl, state.code, 'sharer');
         state.tickTimer = setInterval(() => detector.tick(), 250);
+        const ok = await startCamera();
+        if (!ok && state.on && !state.camStopped) await end({ quiet: true });
+    }
+
+    // Starts (or restarts) the camera and SDK for the current code.
+    async function startCamera() {
+        state.camStopped = false;
+        state.lastError = null;
+        $('cam-stopped').hidden = true;
+        $('btn-pause').disabled = false;
+        app.setCam(true, 'Camera starting');
         try {
             await source.start({
                 apiKey: store.getApiKey(),
                 telemetry: store.getSettings().telemetry,
                 cameraId: store.getSettings().cameraId,
+                quality: store.getSettings().cameraQuality,
             });
             refreshCameraList();
+            return true;
         } catch (err) {
             console.error('[hear-a-smile] camera start failed', err);
-            app.toast(err.friendly || err.message || 'Could not start the camera.', 9000);
+            if (!state.on) return false;
+            if (err.fatal) { app.toast(err.friendly || err.message, 9000); return false; }
+            cameraStopped(err);
+            return false;
+        }
+    }
+
+    // The SDK stopped (low frame rate, camera lost...). Keep the code and the
+    // partner's connection, tell the partner, and let the sharer restart once
+    // they've fixed the cause. Presage asks apps not to restart automatically.
+    function cameraStopped(err) {
+        if (!state.on || state.camStopped) return;
+        state.camStopped = true;
+        detector.reset();
+        source.stop().catch(() => {});
+        relay.send({ type: 'state', camera: 'on', paused: true, reason: 'camera' });
+        $('btn-pause').disabled = true;
+        const low = err && err.name === 'SustainedLowFrameRate';
+        const fps = state.fps ? ` Your camera was giving about ${state.fps} frames per second; it needs ${MIN_FPS} or more.` : '';
+        $('cam-stopped-text').textContent = low
+            ? `The frame rate stayed too low for SmartSpectra.${fps} Turn on a light in front of you (low light makes webcams slow down), close other apps using the camera or a lot of CPU, then restart.`
+            : ((err && (err.friendly || err.message)) || 'The camera stopped unexpectedly.') + ' Then press Restart camera.';
+        $('cam-stopped').hidden = false;
+        app.setCam(false, 'Camera stopped');
+        $('btn-restart-cam').focus();
+    }
+
+    async function restartCamera() {
+        if (!state.on || !state.camStopped) return;
+        detector.reset();
+        if (await startCamera()) {
+            state.paused = false;
+            $('btn-pause').firstChild.textContent = 'Pause sharing ';
+            $('btn-pause').classList.remove('paused');
+            sendState();
+        } else if (state.on && !state.camStopped) {
             await end({ quiet: true });
         }
     }
@@ -102,6 +153,9 @@ function createSharer(app) {
     async function end({ quiet = false } = {}) {
         if (!state.on) return;
         state.on = false;
+        state.camStopped = false;
+        $('cam-stopped').hidden = true;
+        $('btn-pause').disabled = false;
         clearInterval(state.tickTimer);
         relay.send({ type: 'state', camera: 'off' });
         try { await source.stop(); } catch { /* already stopped */ }
@@ -122,7 +176,7 @@ function createSharer(app) {
     }
 
     function togglePause() {
-        if (!state.on) return;
+        if (!state.on || state.camStopped) return;
         state.paused = !state.paused;
         $('btn-pause').firstChild.textContent = state.paused ? 'Resume sharing ' : 'Pause sharing ';
         $('btn-pause').classList.toggle('paused', state.paused);
@@ -154,13 +208,49 @@ function createSharer(app) {
     source.on('stream', (stream) => {
         const v = $('preview');
         v.srcObject = stream || null;
-        if (stream) v.play().catch(() => {});
+        if (stream) { v.play().catch(() => {}); watchFps(v); } else stopFps();
     });
+
+    // Live frame-rate readout, so the sharer can see low light slowing the
+    // camera down before SmartSpectra gives up.
+    let fpsTimer = null;
+    let fpsFrames = 0;
+    let fpsVideo = null;
+    function onFrame() {
+        fpsFrames++;
+        if (fpsVideo && fpsVideo.srcObject) fpsVideo.requestVideoFrameCallback(onFrame);
+    }
+    function watchFps(v) {
+        stopFps();
+        fpsVideo = v;
+        fpsFrames = 0;
+        if (typeof v.requestVideoFrameCallback !== 'function') return;
+        v.requestVideoFrameCallback(onFrame);
+        fpsTimer = setInterval(() => {
+            const fps = fpsFrames; fpsFrames = 0;
+            if (!fps) return;
+            state.fps = fps;
+            const el = $('cam-fps');
+            const low = fps < MIN_FPS;
+            el.textContent = low
+                ? `Camera: ${fps} frames per second. Too low (needs ${MIN_FPS}+): add light in front of you or close other apps.`
+                : `Camera: ${fps} frames per second`;
+            el.classList.toggle('low', low);
+        }, 1000);
+    }
+    function stopFps() {
+        if (fpsTimer) clearInterval(fpsTimer);
+        fpsTimer = null;
+        fpsVideo = null;
+        $('cam-fps').textContent = '';
+        $('cam-fps').classList.remove('low');
+    }
 
     source.on('status', (name) => {
         if (!state.on) return;
         if (name === 'Running') app.setCam(true);
-        else if (name === 'Error') { app.setCam(false, 'Camera error'); end({ quiet: true }); }
+        // The 'error' event usually explains why; give it a moment to arrive.
+        else if (name === 'Error') setTimeout(() => { if (state.on && !state.camStopped) cameraStopped(state.lastError); }, 300);
     });
 
     source.on('validation', (v) => {
@@ -174,8 +264,10 @@ function createSharer(app) {
 
     source.on('error', (e) => {
         console.error('[hear-a-smile] SDK error', e);
-        app.toast(e.friendly, 9000);
-        if (!e.retryable && state.on) end({ quiet: true });
+        if (!state.on) return;
+        state.lastError = e;
+        if (e.fatal) { app.toast(e.friendly, 9000); end({ quiet: true }); return; }
+        cameraStopped(e);
     });
 
     detector.on('cue', ({ cue, strength }) => {
@@ -248,6 +340,7 @@ function createSharer(app) {
     $('key-save').addEventListener('click', saveKey);
     $('key-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); saveKey(); } });
     $('btn-pause').addEventListener('click', togglePause);
+    $('btn-restart-cam').addEventListener('click', restartCamera);
     $('btn-end-share').addEventListener('click', () => end());
     $('monitor').addEventListener('change', (e) => app.saveSetting({ monitor: e.target.checked }));
     $('copy-code').addEventListener('click', async () => {

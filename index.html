@@ -100,7 +100,14 @@
                     <div class="preview-wrap">
                         <video id="preview" autoplay playsinline muted></video>
                         <div id="val-chip" class="val-chip warn">Starting camera…</div>
+                        <div id="cam-stopped" class="cam-stopped" role="alert" hidden>
+                            <p class="cam-stopped-title">Camera stopped</p>
+                            <p id="cam-stopped-text"></p>
+                            <button id="btn-restart-cam" class="primary">Restart camera</button>
+                            <p class="cam-stopped-note">Your code stays the same, so your partner doesn't need to rejoin.</p>
+                        </div>
                     </div>
+                    <p id="cam-fps" class="cam-fps" aria-live="off"></p>
                     <div class="meters" aria-label="Live expression readings">
                         <div class="meter"><span>Smile</span><div class="bar"><i id="m-happy"></i></div></div>
                         <div class="meter"><span>Surprise</span><div class="bar"><i id="m-surprise"></i></div></div>
@@ -223,6 +230,12 @@
                 </label>
                 <label>Camera
                     <select id="set-camera"><option value="">Automatic (recommended)</option></select>
+                </label>
+                <label>Camera quality
+                    <select id="set-camera-quality">
+                        <option value="smooth">Smooth: 640×480, keeps the frame rate up (recommended)</option>
+                        <option value="sharp">Sharp: 1280×720, needs good light and a faster laptop</option>
+                    </select>
                 </label>
                 <label>Cue sensitivity
                     <select id="set-sensitivity">

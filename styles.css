@@ -94,6 +94,12 @@ fieldset.share-groups legend { font-weight: 700; padding: 0 6px; }
 .preview-wrap { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 10; background: #000; }
 #preview { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
 .val-chip { position: absolute; left: 10px; right: 10px; bottom: 10px; font-size: 14px; font-weight: 600; padding: 7px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.62); text-align: center; }
+.cam-stopped { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 18px 22px; text-align: center; background: rgba(12, 10, 24, 0.92); }
+.cam-stopped p { margin: 0; }
+.cam-stopped-title { font-size: 20px; font-weight: 700; color: var(--warm-2); }
+.cam-stopped-note { font-size: 13px; color: var(--ink-2); }
+.cam-fps { margin: 8px 0 0; font-size: 13px; color: var(--ink-2); min-height: 18px; }
+.cam-fps.low { color: #ffc0a8; font-weight: 600; }
 .val-chip.ok { color: var(--teal); } .val-chip.warn { color: var(--warm); } .val-chip.bad { color: #ffc0a8; background: rgba(110, 30, 20, 0.75); }
 .meters { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; margin: 16px 0 8px; }
 .meter { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 10px; font-size: 14px; color: var(--ink-2); }

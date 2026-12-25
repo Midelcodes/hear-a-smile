@@ -122,6 +122,7 @@ function createApp({ source, simulator = false, clock = defaultClock }) {
         $('set-sensitivity').value = s.sensitivity;
         $('set-telemetry').checked = s.telemetry;
         $('set-camera').value = s.cameraId;
+        $('set-camera-quality').value = s.cameraQuality || 'smooth';
         sharer.refreshCameraList();
         $('settings').showModal();
     }
@@ -134,6 +135,7 @@ function createApp({ source, simulator = false, clock = defaultClock }) {
     $('set-sensitivity').addEventListener('change', (e) => { app.saveSetting({ sensitivity: e.target.value }); sharer.applySensitivity(); });
     $('set-telemetry').addEventListener('change', (e) => app.saveSetting({ telemetry: e.target.checked }));
     $('set-camera').addEventListener('change', (e) => app.saveSetting({ cameraId: e.target.value }));
+    $('set-camera-quality').addEventListener('change', (e) => app.saveSetting({ cameraQuality: e.target.value }));
     $('set-key-save').addEventListener('click', () => {
         const k = $('set-key').value.trim(); if (!k) return;
         store.setApiKey(k); $('set-key').value = ''; $('set-key').placeholder = 'Key saved (hidden)'; app.toast('Key saved on this computer.');

@@ -22,6 +22,7 @@ class SimFaceSource extends Emitter {
         this.clock = clock;
         this.p = params;
         this.acts = [];         // { act, start }
+        window.__simFailLowFps = () => this.failLowFps();
         window.addEventListener('keydown', (e) => {
             const map = { q: 'smile', w: 'laugh', e: 'surprise', a: 'nod', s: 'shake', d: 'turn', f: 'worried', g: 'frown' };
             const act = map[e.key.toLowerCase()];
@@ -30,6 +31,12 @@ class SimFaceSource extends Emitter {
     }
 
     trigger(act) { this.acts.push({ act, start: this.clock() }); }
+
+    // Dev only: act like SmartSpectra stopping for a sustained low frame rate.
+    failLowFps() {
+        this.emit('error', { code: 14, name: 'SustainedLowFrameRate', retryable: true, fatal: false, friendly: 'low fps (sim)' });
+        this.emit('status', 'Error');
+    }
 
     async start() {
         this.emit('status', 'Starting');

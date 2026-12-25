@@ -24,6 +24,7 @@ const DEFAULT_SETTINGS = {
     monitor: false,
     telemetry: false,
     cameraId: '',
+    cameraQuality: 'smooth',  // 'smooth' (640x480, keeps frame rate up) | 'sharp' (1280x720)
     lastRole: '',
 };
 

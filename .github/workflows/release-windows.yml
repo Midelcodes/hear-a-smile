@@ -50,9 +50,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
-            release/Hear-a-Smile-Setup-*.exe \
-            release/Hear-a-Smile-Portable-*.exe \
-            release/SHA256SUMS.txt \
-            --title "Hear a Smile ${GITHUB_REF_NAME#v} for Windows" \
-            --notes-file .github/release-notes.md
+          VERSION="${GITHUB_REF_NAME#v}"
+          # The release may already exist (made on github.com with this tag).
+          # Then attach the installers only if it has none yet, so files the
+          # maintainer uploaded are never replaced.
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            if gh release view "$GITHUB_REF_NAME" --json assets -q '.assets[].name' | grep -q '\.exe$'; then
+              echo "Release $GITHUB_REF_NAME already has installers; nothing to do."
+            else
+              gh release upload "$GITHUB_REF_NAME" \
+                "release/Hear-a-Smile-Setup-$VERSION.exe" \
+                "release/Hear-a-Smile-Portable-$VERSION.exe" \
+                release/SHA256SUMS.txt
+            fi
+          else
+            sed "s/{{VERSION}}/$VERSION/g" .github/release-notes.md > release/notes.md
+            gh release create "$GITHUB_REF_NAME" \
+              "release/Hear-a-Smile-Setup-$VERSION.exe" \
+              "release/Hear-a-Smile-Portable-$VERSION.exe" \
+              release/SHA256SUMS.txt \
+              --title "Hear a Smile $VERSION for Windows" \
+              --notes-file release/notes.md
+          fi

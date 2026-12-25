@@ -33,8 +33,38 @@ const FRIENDLY_ERRORS = {
     ConfigurationFailed: 'The SDK could not start face metrics with this key. Face metrics need a Premium key.',
     NetworkError: 'Could not reach Presage to check your API key. Check your internet connection.',
     InputUnavailable: 'The camera is not available. Close other apps using it, check Windows Settings > Privacy & security > Camera (turn on "Let desktop apps access your camera"), or pick another camera in Settings.',
-    SustainedLowFrameRate: 'The camera frame rate dropped too low. Add light or close other heavy apps.',
+    SustainedLowFrameRate: 'The camera stopped because its frame rate stayed too low. Turn on a light in front of you, close other heavy apps, then press Restart camera.',
 };
+
+// Errors that restarting the camera can't fix.
+const FATAL_ERRORS = new Set(['AuthenticationFailed', 'CreditExhausted', 'MetricNotAuthorized', 'ConfigurationFailed']);
+
+// Presage's pipeline needs a sustained ~25 fps (docs/measurement-quality.md).
+// Every frame is copied from the camera to the SDK, so a smaller picture keeps
+// slower laptops above that. Face cues work fine at 640x480.
+const QUALITY = {
+    smooth: { width: 640, height: 480 },
+    sharp: { width: 1280, height: 720 },
+};
+
+async function openCamera(cameraId, quality) {
+    const size = QUALITY[quality] || QUALITY.smooth;
+    const base = cameraId ? { deviceId: { exact: cameraId } } : { facingMode: 'user' };
+    const attempts = [
+        { ...base, width: { ideal: size.width }, height: { ideal: size.height }, frameRate: { min: 24, ideal: 30 } },
+        { ...base, width: { ideal: size.width }, height: { ideal: size.height }, frameRate: { ideal: 30 } },
+        { ...base },
+    ];
+    let lastErr = null;
+    for (const video of attempts) {
+        try { return await navigator.mediaDevices.getUserMedia({ video, audio: false }); } catch (err) {
+            lastErr = err;
+            // Only a constraint the camera can't meet is worth retrying looser.
+            if (!err || (err.name !== 'OverconstrainedError' && err.name !== 'ConstraintNotSatisfiedError')) break;
+        }
+    }
+    throw lastErr || new Error('camera unavailable');
+}
 
 function tsToNumber(ts) {
     if (ts == null) return 0;
@@ -61,7 +91,7 @@ class PresageFaceSource extends Emitter {
         this.label = 'Presage SmartSpectra';
     }
 
-    async start({ apiKey, telemetry = false, cameraId = '' }) {
+    async start({ apiKey, telemetry = false, cameraId = '', quality = 'smooth' }) {
         const requestedMetrics = [...faceMetrics];
 
         const sdk = new SmartSpectraSDK({
@@ -113,20 +143,19 @@ class PresageFaceSource extends Emitter {
 
         sdk.on('streamAvailable', (stream) => this.emit('stream', stream));
 
-        if (cameraId) {
-            try {
-                this.ownStream = await navigator.mediaDevices.getUserMedia({
-                    video: { deviceId: { exact: cameraId }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
-                    audio: false,
-                });
-            } catch (err) {
-                await this.stop();
-                const msg = 'The selected camera is not available. Choose "Automatic" or another camera in Settings, and check Windows Settings > Privacy & security > Camera.';
-                throw Object.assign(new Error(msg), { friendly: msg });
-            }
-            sdk.useMediaStream(this.ownStream);
-            this.emit('stream', this.ownStream);
+        try {
+            this.ownStream = await openCamera(cameraId, quality);
+        } catch (err) {
+            await this.stop();
+            const msg = cameraId
+                ? 'The selected camera is not available. Choose "Automatic" or another camera in Settings, and check Windows Settings > Privacy & security > Camera.'
+                : FRIENDLY_ERRORS.InputUnavailable;
+            throw Object.assign(new Error(msg), { friendly: msg });
         }
+        const track = this.ownStream.getVideoTracks()[0];
+        if (track) console.log('[hear-a-smile] camera settings', JSON.stringify(track.getSettings()));
+        sdk.useMediaStream(this.ownStream);
+        this.emit('stream', this.ownStream);
 
         try {
             await sdk.start();
@@ -139,7 +168,7 @@ class PresageFaceSource extends Emitter {
 
     describeError(code, message, retryable) {
         const name = ERROR_NAMES[code] || String(code);
-        return { code, name, message, retryable, friendly: FRIENDLY_ERRORS[name] || message || 'Something went wrong in the SDK.' };
+        return { code, name, message, retryable, fatal: FATAL_ERRORS.has(name), friendly: FRIENDLY_ERRORS[name] || message || 'Something went wrong in the SDK.' };
     }
 
     async stop() {

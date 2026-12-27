@@ -12,9 +12,9 @@ Built for the [DEV × Presage SmartSpectra SDK Challenge, Round Two](https://dev
 
 | Sharer (camera side) | Listener |
 | --- | --- |
-| ![Sharer screen: code, camera preview, live expression meters and the log of every cue sent](docs/sharer-simulator.png) | ![Listener screen: last cue, recent cues and what I want to hear](docs/listener-simulator.png) |
+| ![Sharer screen during a real call: camera preview with "Low light" notice, Smile meter full, and the cue log showing Laugh, Nod, Surprised look and Nod as sent](docs/sharer-live.png) | ![Listener screen: last cue, recent cues and what I want to hear](docs/listener-simulator.png) |
 
-<sub>Captured with the development simulator. Real camera screenshots to come.</sub>
+<sub>Left: Joshua's laptop during a real call (the Laugh cue has just been sent). Right: the listener screen, captured with the development simulator.</sub>
 
 ## How it works
 
@@ -116,7 +116,7 @@ Then:
 
 > **VS Code terminal?** Run `Remove-Item Env:ELECTRON_RUN_AS_NODE` first, or use a normal PowerShell window.
 
-**Releases:** pushing a version tag (`git tag v1.0.1 && git push origin v1.0.1`) runs [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml), which builds both .exe files on Windows and publishes them as a GitHub release.
+**Releases:** bump `version` in `package.json`, then create a GitHub release with the matching tag (for example `v1.0.4`), on github.com or with `git push origin v1.0.4`. The tag runs [`.github/workflows/release-windows.yml`](.github/workflows/release-windows.yml), which builds both .exe files on Windows and attaches them (and `SHA256SUMS.txt`) to the release, unless installers are already attached.
 
 **Building the Windows installer yourself:** `npm run dist:win` writes `Hear-a-Smile-Setup-<version>.exe` and `Hear-a-Smile-Portable-<version>.exe` to `release/`. It works on Windows, and on Linux or macOS without Wine: [`build/after-pack.js`](build/after-pack.js) sets the icon and version details with resedit, and [`build/wine-shim/wine`](build/wine-shim/wine) extracts the NSIS uninstaller with electron-builder's own reader.
 
@@ -189,5 +189,5 @@ dev/                         Simulator (development only)
 
 ## Credits and licences
 
-- Hear a Smile: MIT © 2026 Joshua Osayamen (see `LICENSE`).
-- [SmartSpectra SDK](https://github.com/Presage-Security/SmartSpectra) © Presage Technologies, installed from npm under Presage's licence and not redistributed here. The Electron wiring follows Presage's `nodejs/samples/electron-quickstart`. The landmark indices follow MediaPipe's face-mesh numbering, which Presage's docs reference.
+- Hear a Smile: MIT © 2026 Joshua Osayamen (see `LICENSE`). Built by Joshua Osayamen; Damilola volunteered to play the listener and narrate the demo video.
+- [SmartSpectra SDK](https://github.com/Presage-Security/SmartSpectra) © Presage Technologies, licensed under [Presage's Terms of Service](https://physiology.presagetech.com/tos) and not covered by the MIT licence. It's installed from npm and isn't stored in this repo; the Windows installer includes its runtime files with Presage's `LICENSE` and `NOTICE`, as an app built with the SDK. The Electron wiring follows Presage's `nodejs/samples/electron-quickstart`. The landmark indices follow MediaPipe's face-mesh numbering, which Presage's docs reference.

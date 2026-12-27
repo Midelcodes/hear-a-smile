@@ -8,7 +8,7 @@ Built for the [DEV × Presage SmartSpectra SDK Challenge, Round Two](https://dev
 
 **For personal calls between adults (18+) who both agree.** Not for work meetings, job interviews, classes or any workplace or school setting. Not a medical or certified assistive device. See the [Terms of Use](TERMS.md).
 
-> **Demo video:** [youtu.be/O4wKLWH9M54](https://youtu.be/O4wKLWH9M54) · **Download for Windows:** [latest release](https://github.com/Midelcodes/hear-a-smile/releases/latest)
+> **Demo video:** [youtu.be/O4wKLWH9M54](https://youtu.be/O4wKLWH9M54) · **Download for Windows:** [latest release](https://github.com/Midelcodes/hear-a-smile/releases/latest) · **DEV post:** [Presage SmartSpectra SDK Challenge entry](https://dev.to/midel/hear-a-smile-video-call-expressions-a-blind-person-can-hear-4npf)
 
 | Sharer (camera side) | Listener |
 | --- | --- |
